@@ -28,5 +28,5 @@ migration:
   name: Modernize Billing Engine
   in_scope: [billing]
   baseline:
-    passed: 7
+    passed: [4, 7]   # 4 = billing tests only, 7 = full suite
     failed: [test_late_fee_first_period]

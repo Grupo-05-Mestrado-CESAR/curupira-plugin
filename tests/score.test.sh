@@ -37,5 +37,9 @@ expect "modules: found 0/2 missing: a, b extra: 0"
 expect "rules: precision 0.00 (0/0) recall 0.00 (0/2) missed: R1, R2"
 expect "baseline: status=None passed=None (expected 3)"
 
+sed 's/"passed": 3, "failed": \["test_broken"\]/"passed": [4, 3], "failed": ["test_broken"]/' "$tmp/expected.json" > "$tmp/expected-list.json"
+out=$(python3 "$HERE/score.py" "$tmp/expected-list.json" "$tmp/modules.json" "$tmp/scope.json" 2>&1)
+expect "baseline: status=ran passed=3 (expected 4 or 3)"
+
 [[ $fail -eq 0 ]] && echo "OK: score.py"
 exit $fail

@@ -106,7 +106,10 @@ def main(expected_path, modules_path, scope_path):
 
     baseline = scope.get("baseline") or {}
     exp_base = scenario["baseline"]
-    print(f"baseline: status={baseline.get('status')} passed={baseline.get('passed')} (expected {exp_base['passed']})")
+    exp_passed = exp_base["passed"]
+    if isinstance(exp_passed, list):
+        exp_passed = " or ".join(str(v) for v in exp_passed)
+    print(f"baseline: status={baseline.get('status')} passed={baseline.get('passed')} (expected {exp_passed})")
     failed = [str(f) for f in baseline.get("failed") or []]
     for name in exp_base["failed"]:
         print(f"baseline failed includes {name}: {yes(any(name in f for f in failed))}")
