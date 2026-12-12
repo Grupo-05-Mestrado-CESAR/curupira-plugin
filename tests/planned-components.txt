@@ -1,9 +1,0 @@
-# Components not built yet that prompts may already reference. Deleted in Task 12.
-conventions
-knowledge-base
-new-system
-cartographer
-analyst
-critic
-discover
-list-systems
