@@ -1,0 +1,39 @@
+name: main-guard
+
+# Gitflow rules for main: only develop may merge in, and every merge must bump the plugin version.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only develop may merge into main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ "$HEAD_REF" != "develop" ]]; then
+            echo "::error::PRs into main must come from develop (got '$HEAD_REF'). Merge into develop first."
+            exit 1
+          fi
+
+  version-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Plugin version must be greater than main's
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          new=$(jq -r '.version' .claude-plugin/plugin.json)
+          base=$(git show "origin/$BASE_REF:.claude-plugin/plugin.json" 2>/dev/null | jq -r '.version // empty' || true)
+          echo "main: ${base:-<none>}  PR: $new"
+          scripts/check-version-bump.sh "$base" "$new"

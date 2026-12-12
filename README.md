@@ -110,6 +110,15 @@ Prerequisites: Obsidian + Dataview (optional — the notes are plain Markdown).
 ## Development
 
 - Add the marketplace from your clone (`/plugin marketplace add <path>`) and run `/plugin marketplace update curupira` + `/reload-plugins` after each change. Never edit `~/.claude/plugins/cache/`.
-- Bump `version` in `.claude-plugin/plugin.json` **and** `.claude-plugin/marketplace.json` (keep them equal) for every released change.
+- Bump `version` in `.claude-plugin/plugin.json` **and** `.claude-plugin/marketplace.json` (keep them equal) for every release.
 - `tests/run-all.sh` runs the structural validator and the script, fixture, and scorer tests. Requires `jq`, `yq` v4, and `python3`.
 - End-to-end evaluation against a fixture with known ground truth: [tests/e2e/README.md](tests/e2e/README.md).
+
+### Branching (gitflow)
+
+- `main` is the source of truth — what users install. `develop` is the integration branch.
+- Work on `feature/*` (or any branch) off `develop` and open a PR into `develop`. CI runs `tests/run-all.sh`.
+- To release: bump the version on `develop` (both manifests), then open a PR `develop` → `main`. CI enforces that the source is `develop` and that the version is strictly greater than `main`'s (`scripts/check-version-bump.sh`). Merge with a **merge commit** (no squash/rebase) so the branches don't diverge.
+- Each merge into `main` is tagged `v<version>` automatically.
+- No hotfix branches: urgent fixes go through `develop` → `main` like any other change.
+- Both branches are protected: PR required, required checks must pass, no force-push or deletion. No review approval is required.
