@@ -1,0 +1,16 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ubuntu-latest ships jq, yq v4 (mikefarah) and python3
+      - run: tests/run-all.sh
