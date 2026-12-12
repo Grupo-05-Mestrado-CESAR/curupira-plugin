@@ -68,8 +68,8 @@ Read the Brief back and ask for **explicit confirmation**. On confirmation: set 
 ## Phase 3 — Independent review (step 6, `curupira:critic`)
 
 1. Set status `in-review` (event: `independent review started`).
-2. Spawn **`curupira:critic`** with the **system name** and the **migration folder path**. Relay the verdict and the finding count per severity.
-3. If the verdict is `REQUEST-CHANGES`: spawn **`curupira:analyst`** with mode **`fix-review`**, relay its per-finding outcomes, write its `## Decisions` to the Decision Log, then spawn **`curupira:critic`** once more. Continue to Phase 4 whatever the second verdict is — no more automatic rounds.
+2. Spawn **`curupira:critic`** with the **system name**, the **migration folder path**, and mode **`discovery`**. Relay the verdict and the finding count per severity.
+3. If the verdict is `REQUEST-CHANGES`: spawn **`curupira:analyst`** with mode **`fix-review`**, relay its per-finding outcomes, write its `## Decisions` to the Decision Log, then spawn **`curupira:critic`** in mode `discovery` once more. Continue to Phase 4 whatever the second verdict is — no more automatic rounds.
 
 ## Phase 4 — Your review (step 7)
 
@@ -79,7 +79,7 @@ Read the Brief back and ask for **explicit confirmation**. On confirmation: set 
    - Compare each rule's `status` in `scope.yml` with this round's starting snapshot from step 1. That captures both the user's direct edits and the analyst's changes. Log every change as a decision (`R-xxx: inferred → confirmed`).
    - Write the analyst's other `## Decisions` to the Decision Log, skipping items that restate a status change already logged.
 4. Repeat 1–3 until the user **explicitly** approves the discovery.
-5. **Approval gate:** first re-read `scope.yml` and log any rule-status difference from the current round's snapshot (the user may have edited it without a further round). If `> NOTE:` or `# NOTE:` notes remain in `research.md` or `scope.yml`, run step 3 first. Then, if any rule is still `inferred`, list those rules and ask whether to accept them as they are; accepting is logged as a decision. Then set status `discovered` (event: `discovery approved`) and show the final summary: the Brief in one paragraph, rules by status, uncovered rules, baseline, the files in the migration folder, and the follow-up migrations. Planning (Pipeline 2) isn't available yet — say so.
+5. **Approval gate:** first re-read `scope.yml` and log any rule-status difference from the current round's snapshot (the user may have edited it without a further round). If `> NOTE:` or `# NOTE:` notes remain in `research.md` or `scope.yml`, run step 3 first. Then, if any rule is still `inferred`, list those rules and ask whether to accept them as they are; accepting is logged as a decision. Then set status `discovered` (event: `discovery approved`) and show the final summary: the Brief in one paragraph, rules by status, uncovered rules, baseline, the files in the migration folder, and the follow-up migrations. Point the user to the next step: `/curupira:plan <Name>`.
 
 ## Rules
 
