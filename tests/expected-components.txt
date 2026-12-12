@@ -5,3 +5,6 @@ file README.md
 script create-migration.sh
 skill knowledge-base
 skill conventions
+file skills/new-system/templates/System.md.tmpl
+file skills/new-system/templates/system.yml.tmpl
+file skills/new-system/templates/Dashboard.md.tmpl

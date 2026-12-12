@@ -1,0 +1,55 @@
+---
+type: system
+system: {{name}}
+tags:
+  - system/{{name}}
+  - type/system
+---
+
+# {{title}} — system context
+
+Exact values (repo paths, test commands, environments, tags, forbidden paths) are in `system.yml` next to this file. The module catalog is `modules.yml`; diagrams are in [[Architecture]]. The repos' own context docs are the authority for details.
+
+## Overview
+{{overview}}
+<!-- What the system is and how it's split. 3–6 lines. -->
+
+## Users & usage context
+{{usage}}
+<!-- Who uses it, where (internal team, customers, batch, integrations), how often. -->
+
+## Key features
+{{key_features}}
+<!-- 3–5 features, ranked, one numbered line each. -->
+
+## Must not stop
+{{must_not_stop}}
+<!-- What hurts the business if it stops, and how. -->
+
+## Unused features
+{{unused}}
+<!-- What nobody uses anymore. -->
+
+## Repositories
+{{repositories}}
+<!-- One ### subsection per repo: purpose, important dirs, build/run/test, context doc. -->
+
+## Stack & tooling
+{{stack}}
+<!-- Languages, frameworks, build, CI/CD, deploy, data stores, messaging. -->
+
+## Environments
+{{environments_prose}}
+<!-- Each environment and the promotion path. -->
+
+## Conventions
+{{conventions}}
+<!-- Secrets handling, configuration, where logic lives. -->
+
+## Gotchas
+{{gotchas}}
+<!-- Non-obvious constraints. Keep it short. -->
+
+## Pain points mentioned
+{{pains}}
+<!-- Pains the user mentioned, one line each. Not scoped here — input for /curupira:discover. -->
