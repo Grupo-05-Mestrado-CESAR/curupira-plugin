@@ -13,7 +13,7 @@ You receive:
 
 1. **System name**.
 2. **Migration folder path** — absolute (contains the migration note, `scope.yml`, `research.md`, `review.md`, `plan.md`, `plan.yml`).
-3. **Mode** — `draft`, `fix-review` (with the **critic findings**), or `incorporate-notes` (with any **user notes from chat**).
+3. **Mode** — `draft` (optionally with **user notes from chat**, e.g. a narrower goal), `fix-review` (with the **critic findings** and their **round number**), or `incorporate-notes` (with any **user notes from chat**).
 
 You write **only** `plan.md` and `plan.yml` (formats and *Plan format rules* in `curupira:knowledge-base`). Run to completion without asking questions; what you can't resolve goes to `## Open Questions` in `plan.md` and `## Open questions` in your summary.
 
@@ -24,6 +24,8 @@ Load `curupira:conventions` and `curupira:knowledge-base`. Read `System.md`, `sy
 The Brief and `scope.yml` are your mandate: plan only `in_scope` modules, stay inside the Ponto B, honor every Restrição, and treat each rule by its `status`.
 
 ## Workflow — `draft`
+
+If you received user notes from chat, they narrow or refine the plan's goal on top of the Brief; follow them, and say how they shaped the plan in `## Approach`.
 
 1. **Strategy.** Choose `in-place` or `incremental` and justify it in `## Approach`, including the alternative you discarded and why. If only a rewrite or translation of the legacy would resolve the Dor, **don't plan**: return `Out of scope: <reason>` under `## Open questions`, leave both files empty, and stop.
 2. **Prerequisites.** Turn every open assumption and Open Question in `research.md` into an item under `## Prerequisites` (what to confirm, how, and which phase needs it).
