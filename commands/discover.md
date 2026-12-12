@@ -17,10 +17,10 @@ Whenever this command says "set status `<s>`": update the frontmatter `status:` 
 
 ## Resume
 
-If `$ARGUMENTS` names an existing migration (*Existing migration* rule in `curupira:conventions`), read its `status`, say where you're resuming, and jump:
+If `$ARGUMENTS` names an existing migration (*Existing migration* rule in `curupira:conventions`), read its `status` and the system files (`System.md`, `system.yml`, `modules.yml`), say where you're resuming, and jump:
 - `scoping` → Phase 1 (keep the Brief fields already filled)
 - `researching` → Phase 2
-- `in-review` → Phase 4
+- `in-review` → Phase 3 if `review.md` has no round yet, otherwise Phase 4
 - `discovered` → show the final summary (Phase 4, last step) and stop.
 
 ## Phase 0 — Preparation
@@ -73,11 +73,11 @@ Read the Brief back and ask for **explicit confirmation**. On confirmation: set 
 
 ## Phase 4 — Your review (step 7)
 
-1. Present: rules by status, uncovered rules, the baseline (passed/failed, and rules whose tests fail today), boundaries, open questions, and the critic's unresolved findings by severity.
+1. Present: rules by status, uncovered rules, the baseline (passed/failed, and rules whose tests fail today), boundaries, open questions, and the critic's unresolved findings by severity. Record each rule's `status` from `scope.yml` now — this round's starting snapshot.
 2. Invite the user to open `research.md` and `scope.yml`: set each rule's `status` in `scope.yml` (`confirmed`, `obsolete`, `intentional-change`), edit directly, or leave `> NOTE:` / `# NOTE:` notes. They can also answer in chat.
-3. Before spawning the analyst, read `scope.yml` and keep each rule's `status`. Spawn **`curupira:analyst`** with mode **`incorporate-notes`**, passing anything the user said in chat as **user notes from chat**. Then:
-   - Compare the rule statuses before and after; log every change as a decision (`R-xxx: inferred → confirmed`).
-   - Write the analyst's `## Decisions` to the Decision Log.
+3. Spawn **`curupira:analyst`** with mode **`incorporate-notes`**, passing anything the user said in chat as **user notes from chat**. Then:
+   - Compare each rule's `status` in `scope.yml` with this round's starting snapshot from step 1. That captures both the user's direct edits and the analyst's changes. Log every change as a decision (`R-xxx: inferred → confirmed`).
+   - Write the analyst's other `## Decisions` to the Decision Log, skipping items that restate a status change already logged.
 4. Repeat 1–3 until the user **explicitly** approves the discovery.
 5. **Approval gate:** if any rule is still `inferred`, list those rules and ask whether to accept them as they are; accepting is logged as a decision. Then set status `discovered` (event: `discovery approved`) and show the final summary: the Brief in one paragraph, rules by status, uncovered rules, baseline, the files in the migration folder, and the follow-up migrations. Planning (Pipeline 2) isn't available yet — say so.
 
