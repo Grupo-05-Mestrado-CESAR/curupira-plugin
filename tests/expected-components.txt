@@ -11,3 +11,4 @@ file skills/new-system/templates/Dashboard.md.tmpl
 skill new-system
 agent cartographer
 agent analyst
+agent critic
