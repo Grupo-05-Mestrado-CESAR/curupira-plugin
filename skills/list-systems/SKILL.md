@@ -1,7 +1,7 @@
 ---
 name: list-systems
 description: Show every curupira system with a summary of each — repos, module count, map age, and migrations by status from Obsidian. Use when the user asks which systems exist, for an overview of systems, or which migrations are in progress. Read-only.
-allowed-tools: Bash(ls:*), Bash(grep:*), Read
+allowed-tools: Bash(ls:*), Bash(grep:*), Bash(git -C:*), Read
 ---
 
 # List systems
