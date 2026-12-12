@@ -23,7 +23,9 @@ $CURUPIRA_VAULT/
     │   ├── <Name>.md                     # central migration note — source of truth for migration state
     │   ├── scope.yml                     # structured scope — analyst
     │   ├── research.md                   # findings in prose — analyst
-    │   └── review.md                     # independent reviews, one section per round — critic
+    │   ├── review.md                     # discovery reviews, one section per round — critic
+    │   ├── plan.md                       # implementation plan in prose — planner
+    │   └── plan.yml                      # structured plan: phases, tests, traceability — planner
     ├── Archive/<year>/                   # reserved for finished migrations
     └── Notes/                            # how-tos, runbooks, references for this system
 ```
@@ -108,7 +110,7 @@ type: migration
 system: <system>
 modules: []               # in-scope module ids
 tech: []
-status: scoping           # scoping → researching → in-review → discovered
+status: scoping           # scoping → researching → in-review → discovered → planning → planned
 created: yyyy-mm-dd
 tags:
   - type/migration
@@ -242,6 +244,70 @@ APPROVE | APPROVE-WITH-NITS | REQUEST-CHANGES — <one-line rationale>
 
 Number findings continuously within a round across severities (Critical 1, High 2, …), so `Round <m> #<k>` is unambiguous. An empty severity reads `No issues found.` `Previous findings` appears from round 2 on.
 
+In the critic's `plan` mode the same round format is returned to the orchestrator in chat and is not written to any file; `review.md` holds discovery reviews only.
+
+## `plan.md`
+
+Created by `/curupira:plan` (empty) and written by the planner.
+
+```markdown
+---
+type: plan
+system: <system>
+migration: <Name>
+strategy: in-place | incremental
+tags:
+  - type/plan
+  - system/<system>
+---
+# Plan: <Name>
+
+## Approach               strategy chosen, why, the alternative discarded and why
+## Prerequisites          open assumptions/questions from research.md to resolve before or during P1
+## Equivalence strategy   harness, seeded data, how to compare (sets when order is undefined), boundaries B-xx used
+## Phases                 one `### P<n>: <name>` per phase: goal, concrete steps (real paths, modules, commands), rules touched
+## Risks & Rollback       what can break per phase, and how to revert
+## Validation             each Critério de sucesso of the Brief → the phase/test that proves it
+## Open Questions
+```
+
+## `plan.yml`
+
+```yaml
+migration: <Name>
+strategy: in-place | incremental
+strategy_rationale: "<one line>"
+tests:                                   # equivalence and new-behavior tests
+  - id: T-001
+    kind: equivalence | new-behavior
+    rules: [R-001]                       # rules the test asserts
+    boundary: B-03                       # boundary it observes
+    location: "<repo>:<path>"            # where the test lives (or will live)
+    status: existing | to-write
+phases:
+  - id: P1
+    name: "Equivalence tests on legacy"
+    goal: "<one line>"
+    modules: [<module id from in_scope>]
+    rules: [R-001]                       # rules whose behavior the phase may affect
+    writes_tests: [T-001]                # tests created in this phase
+    verify_with: [T-001]                 # tests that must pass when the phase ends
+    depends_on: []                       # phase ids
+    manual: ["<exact command handed to the user>"]
+```
+
+`strategy`: `in-place` updates the code itself (language, dependencies, deprecated APIs, configuration) on one branch; `incremental` replaces one part at a time behind a boundary B-xx, with old and new coexisting while each phase swaps a piece. A rewrite or translation of the legacy is out of scope for planning.
+
+### Plan format rules
+
+1. **P1 is always the equivalence phase:** it writes (or reuses) the `equivalence` tests and runs them green **against the legacy code**. P1 doesn't change production code. An existing test that fails on the legacy (`baseline.failed`) and covers an in-scope rule is not an oracle: P1 fixes or replaces it so it asserts the legacy's real behavior — unless the user marked that rule `intentional-change`.
+2. Every `inferred` or `confirmed` rule in `scope.yml` has at least one test with `kind: equivalence`.
+3. Every `intentional-change` rule has at least one test with `kind: new-behavior`, written before the phase that changes the behavior; it runs only on the new code.
+4. `obsolete` rules appear in neither `tests` nor `phases`.
+5. Every phase after P1 that changes code has `verify_with` containing the `equivalence` tests of all `rules` of that phase (except `intentional-change` rules, verified by their `new-behavior` tests).
+6. `phases[].modules` contains only ids from `scope.yml` `in_scope`.
+7. `depends_on` respects the module dependencies in `modules.yml`: a module isn't changed before one it depends on when that would break the tests.
+
 ## Inline notes
 
 Users leave notes for agents as `> NOTE: <text>` lines in Markdown files and `# NOTE: <text>` comments in YAML files. The agent that owns the file incorporates them and removes the ones it addressed.
@@ -253,7 +319,7 @@ Never invent ad-hoc tags.
 | Tag | Meaning |
 |---|---|
 | `system/<name>` | owning system — on every note |
-| `type/system`, `type/architecture`, `type/migration`, `type/research`, `type/review` | workflow notes |
+| `type/system`, `type/architecture`, `type/migration`, `type/research`, `type/review`, `type/plan` | workflow notes |
 | `type/howto`, `type/reference`, `type/explanation`, `type/tutorial` | content notes under `Notes/` and `Shared/` |
 | `module/<id>` | module touched — ids from `modules.yml` |
 | `tech/<x>` | technology — vocabulary from `system.yml` `tags.tech` |

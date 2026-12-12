@@ -50,9 +50,10 @@ Never assume repo paths, commands, module ids, or environments — take them fro
 |---|---|
 | `System.md`, `system.yml` | `new-system` |
 | `modules.yml`, `Architecture.md` | `cartographer` |
-| Migration note: frontmatter, Migration Information, Brief, Status Log, Decision Log, Follow-up migrations, Related | `discover` (the orchestrator, in the main session) — never subagents |
+| Migration note: frontmatter, Migration Information, Brief, Status Log, Decision Log, Follow-up migrations, Related | `discover` and `plan` (the orchestrators, in the main session) — never subagents; `plan` never edits the Brief |
 | `scope.yml`, `research.md` | `analyst` |
 | `review.md` | `critic` |
+| `plan.md`, `plan.yml` | `planner` |
 
 The user may edit any file. Agents never edit a file they don't own; when they find a problem in someone else's file, they report it under `## Open questions`.
 
@@ -61,6 +62,8 @@ The user may edit any file. Agents never edit a file they don't own; when they f
 Applies only to the **migration note's** `## Decision Log` (entry format in `curupira:knowledge-base`). System-level choices made in `new-system` are not logged — they are reflected in `System.md`.
 
 **Log when the user:** approves a migration name or system choice, rejects or redirects an approach, drops something from scope, splits a migration, chooses between options, changes a rule's status, accepts a stale map or a `not-run` baseline, accepts remaining `inferred` rules at approval, reverses an earlier decision, or restates one (as **Reaffirmed**).
+
+**In planning, also log when the user:** confirms or changes the plan's strategy, cuts, reorders, or merges a phase, decides how to proceed when the planner reports the migration out of scope, accepts approval-gate failures, or approves the plan.
 
 **Don't log:** requests for information, routine confirmations ("ok", "go ahead"), typo fixes, or anything where it's unclear that a decision was made.
 
@@ -89,7 +92,7 @@ Every agent ends with this summary to the orchestrator (not a user-facing messag
 
 ## Read-only repositories
 
-Discovery never changes the system's repositories:
+Discovery and planning never change the system's repositories:
 - No edits, no new files, no branches, no commits, no checkout, no pull, no stash, no reset — leave the working tree exactly as found.
 - Allowed git commands: `status`, `log`, `show`, `rev-parse`, `symbolic-ref`, `ls-files`, `diff`, `grep`, `blame`.
 - The only execution of the system's code is a repo's `test_command` (the analyst's baseline). Build artifacts the test command normally produces (e.g. `target/`, `build/`, `__pycache__/`) are acceptable; nothing else.

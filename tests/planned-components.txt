@@ -1,0 +1,3 @@
+# Components not built yet that prompts may already reference. Deleted in Task 6.
+planner
+plan
