@@ -1,6 +1,6 @@
 # End-to-end evaluation — legacy-sample
 
-Runs the whole discovery pipeline against `tests/fixtures/legacy-sample/` and scores the result against `tests/fixtures/legacy-sample.expected.yml`. The scripted answers below keep runs comparable.
+Runs the discovery and planning pipelines against `tests/fixtures/legacy-sample/` and scores the result against `tests/fixtures/legacy-sample.expected.yml`. The scripted answers below keep runs comparable.
 
 ## Setup
 
@@ -63,3 +63,30 @@ tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$CURUPIRA_VAULT/legacy-sample/Mi
 ```
 
 Reference targets: modules 4/4, `reports` unused, `http` external found, rules recall ≥ 0.75 (R7, the tax-service fallback, is the hardest), coverage flags all correct, baseline matches. The ground truth is not exhaustive, so treat precision as a lower bound. Record the output with the date and plugin version to compare runs.
+
+## 4. `/curupira:plan Modernize Billing Engine`
+
+Run it after section 2 ends `discovered`.
+
+| Step | Answer |
+|---|---|
+| Strategy proposed by the planner | accept it (expected: `in-place`) |
+| Critic findings | read them; no answer needed |
+| Your review | no notes — approve |
+
+**Check:**
+- The Decision Log has an entry for the strategy and one for the plan approval.
+- `plan.yml` has `P1` writing only `equivalence` tests, run against the legacy.
+- The failing `test_late_fee_first_period` is fixed or replaced in P1 (it asserts 1% where the legacy charges 2%), not kept as an oracle.
+- R7 (tax-service fallback), uncovered today, has an `equivalence` test.
+- No phase lists `customers`, `export`, or `reports`.
+- The migration ends `planned`.
+
+## 5. Score the plan
+
+```bash
+M=$(ls -d "$CURUPIRA_VAULT/legacy-sample/Migrations/"*" - Modernize Billing Engine")
+tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$M" "$M/plan.yml"
+```
+
+Reference targets for the plan lines: `p1 equivalence yes`, `rule coverage 1.00` (every matched in-scope rule has a test; unmatched rules count as missing, so coverage can't exceed discovery recall), `out-of-scope modules: -`.

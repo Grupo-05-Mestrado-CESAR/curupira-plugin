@@ -1,10 +1,10 @@
 # curupira
 
-> **⚠ Work in Progress** — only Pipeline 1 (Discovery) exists; behavior and conventions may change.
+> **⚠ Work in Progress** — Pipelines 1 (Discovery) and 2 (Planning) exist; behavior and conventions may change.
 
 A [Claude Code](https://claude.ai/code) plugin for **modernizing systems**. Modernization is read broadly, as a migration: taking part of a legacy system from point A (outdated) to point B (updated to what its users need). Every migration will be accepted by **equivalence tests** — the same tests run against the old and the new code must give the same results.
 
-The pipeline has three stages: **Discovery** → Planning → Execution. This version implements **Discovery**: understand the system, scope one migration precisely, and map the business rules, tests, and baseline that the equivalence tests will rely on. Everything is written to **Obsidian**; the plugin holds no system data.
+The pipeline has three stages: **Discovery** → **Planning** → Execution. This version implements the first two: understand the system, scope one migration precisely, map the business rules, tests, and baseline, and then plan the migration around equivalence tests. Everything is written to **Obsidian**; the plugin holds no system data.
 
 ---
 
@@ -13,11 +13,13 @@ The pipeline has three stages: **Discovery** → Planning → Execution. This ve
 ```
 commands/
   discover.md            /curupira:discover — scope (strict brief) → analyst → critic → your review
+  plan.md                /curupira:plan — planner → critic (plan mode) → your review
 
 agents/                  curupira:<name> — subagents, each owns its output files
   cartographer.md        → modules.yml, Architecture.md
   analyst.md             → scope.yml, research.md (rules, tests, baseline)
-  critic.md              → review.md (independent review)
+  critic.md              → review.md (discovery mode); findings in chat (plan mode)
+  planner.md             → plan.md, plan.yml (phases, tests, traceability)
 
 skills/
   conventions/           shared rules: resolution, ownership, decision logging, read-only repos
@@ -54,7 +56,26 @@ graph TB
     you -->|yes| done([discovered])
 ```
 
-Migration status: `scoping` → `researching` → `in-review` → `discovered`.
+### Planning pipeline
+
+```mermaid
+graph TB
+    start([discovered]) --> draft
+
+    subgraph plan ["/curupira:plan (once per migration)"]
+        draft[planner: strategy, P1 equivalence tests,<br/>phases → plan.md + plan.yml] --> pcritic[critic, plan mode: findings in chat]
+        pcritic -->|REQUEST-CHANGES, once| pfix[planner: fix-review] --> pcritic2[critic: round 2]
+        pcritic -->|otherwise| pyou
+        pcritic2 --> pyou{You approve?}
+        pyou -->|your notes| pnotes[planner: incorporate-notes] --> pyou
+    end
+
+    pyou -->|yes, gate checks| planned([planned])
+```
+
+Every plan starts with **P1 — equivalence tests on the legacy**: every rule to preserve gets an `equivalence` test, every intentional change a `new-behavior` test, and every later phase names the tests that must pass when it ends. `strategy` is `in-place` or `incremental`; rewriting or translating the legacy is out of scope for now.
+
+Migration status: `scoping` → `researching` → `in-review` → `discovered` → `planning` → `planned`.
 
 ### Obsidian layout
 
@@ -68,14 +89,16 @@ $CURUPIRA_VAULT/
     │   ├── <Name>.md      Brief, Status Log, Decision Log
     │   ├── scope.yml      structured scope: rules, tests, boundaries, baseline
     │   ├── research.md
-    │   └── review.md
+    │   ├── review.md      discovery reviews
+    │   ├── plan.md        the plan in prose
+    │   └── plan.yml       phases, tests, rule traceability
     ├── Archive/
     └── Notes/
 ```
 
 ### Decision Log
 
-Every migration note has a `## Decision Log`. Whenever you redirect an approach, cut or split scope, choose between options, change a rule's status, or reverse a decision, Claude announces it ("Vou registrar isso no Decision Log") and records a one-line entry. Subagents return their decisions to the orchestrator, which records them. The log is prepend-only: a change of mind adds an entry that references the one it replaces.
+Every migration note has a `## Decision Log`. Whenever you redirect an approach, cut or split scope, choose between options, change a rule's status, change the plan's strategy or phases, or reverse a decision, Claude announces it ("Vou registrar isso no Decision Log") and records a one-line entry. Subagents return their decisions to the orchestrator, which records them. The log is prepend-only: a change of mind adds an entry that references the one it replaces.
 
 ---
 
@@ -94,6 +117,8 @@ Create it once: `mkdir -p "$CURUPIRA_VAULT"`. Then, in Claude Code:
 /reload-plugins
 ```
 
+For development you can also load the plugin from a local folder for one session: `claude --plugin-dir <path to this repo>`.
+
 Prerequisites: Obsidian + Dataview (optional — the notes are plain Markdown).
 
 ## Usage
@@ -103,7 +128,8 @@ Prerequisites: Obsidian + Dataview (optional — the notes are plain Markdown).
 | `/curupira:new-system [name]` | Interview + repo scan → `System.md`, `system.yml`; cartographer maps modules and diagrams |
 | `/curupira:list-systems` | Systems, map age, migrations by status |
 | `/curupira:discover [system] "<what to modernize>"` | Start a migration: strict brief → analysis → independent review → your review |
-| `/curupira:discover <Migration Name>` | Resume a migration where it stopped |
+| `/curupira:discover <Migration Name>` | Resume a discovery where it stopped |
+| `/curupira:plan <Migration Name>` | Plan a discovered migration (or resume planning): planner → critic → your review |
 
 ---
 
