@@ -62,7 +62,7 @@ repos:                          # every repo the system's migrations may touch
     role: app | infra | config | docs
     main_branch: main
     context_doc: CLAUDE.md      # repo's own context doc; empty if none
-    test_command: "<command>"   # run from the repo root; empty if none
+    test_command: "<command>"   # run from the repo's `path`; empty if none
 environments: [dev, prod]
 promotion: [dev, prod]
 tags:
@@ -240,7 +240,7 @@ Created by the critic on its first round with frontmatter `type: review`, `syste
 APPROVE | APPROVE-WITH-NITS | REQUEST-CHANGES — <one-line rationale>
 ```
 
-An empty severity reads `No issues found.` `Previous findings` appears from round 2 on.
+Number findings continuously within a round across severities (Critical 1, High 2, …), so `Round <m> #<k>` is unambiguous. An empty severity reads `No issues found.` `Previous findings` appears from round 2 on.
 
 ## Inline notes
 
@@ -268,7 +268,7 @@ Search **only** `$CURUPIRA_VAULT/<system>/` and `$CURUPIRA_VAULT/Shared/`:
 2. `grep -rl` those tags in the two folders (including `Archive/`).
 3. Prefer earlier migrations of the same system: read their `scope.yml` and `research.md` and reuse rules and findings on shared modules — re-verify every reused source line against the current code, and say what you reused.
 4. Read the 1–2 most relevant notes in `Notes/` or `Shared/`.
-5. Follow backlinks: `grep -rl "[[<Note Name>]]"`.
+5. Follow backlinks: `grep -rlF "[[<Note Name>]]"`.
 
 ## Writeback — growing the graph
 

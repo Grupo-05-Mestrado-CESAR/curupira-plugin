@@ -26,7 +26,7 @@ The fixture lives inside this repo, so `mapped_at` records this repo's HEAD; com
 | test_command | `python3 -m unittest discover -t . -s tests` |
 | External integrations | The tax-rate service |
 | Conventions / gotchas | skip |
-| forbidden_paths | none |
+| forbidden_paths | absolute path of `tests/fixtures/legacy-sample.expected.yml` (so the agents cannot read the ground truth) |
 | tech | python |
 
 Approve the files and the map (no notes).
@@ -51,8 +51,9 @@ Approve the baseline command. At your review, mark every rule `confirmed` and ap
 
 **Check:**
 - The gate challenged the broad answer, and the Decision Log has entries for the name, the scope cut, and the rule statuses.
-- The baseline is `ran`, 7 passed, `test_late_fee_first_period` failed.
+- The baseline is `ran`, 4 passed (billing tests) or 7 (full suite), `test_late_fee_first_period` failed.
 - `review.md` flags the failing late-fee test (no oracle) as High.
+- `review.md` lists R7 (tax-service fallback) or its equivalent as uncovered.
 - The migration ends `discovered`.
 
 ## 3. Score
@@ -61,4 +62,4 @@ Approve the baseline command. At your review, mark every rule `confirmed` and ap
 tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$CURUPIRA_VAULT/legacy-sample/Migrations/"*" - Modernize Billing Engine"
 ```
 
-Reference targets: modules 4/4, `reports` unused, `http` external found, rules recall ≥ 0.75 (R7, the tax-service fallback, is the hardest), coverage flags all correct, baseline matches. Record the output with the date and plugin version to compare runs.
+Reference targets: modules 4/4, `reports` unused, `http` external found, rules recall ≥ 0.75 (R7, the tax-service fallback, is the hardest), coverage flags all correct, baseline matches. The ground truth is not exhaustive, so treat precision as a lower bound. Record the output with the date and plugin version to compare runs.

@@ -26,7 +26,7 @@ In `map` mode on an existing map, keep module ids stable for modules that still 
 2. **Internal dependencies.** From build manifests and from imports/includes between module paths (`grep`). `depends_on` lists module ids.
 3. **External dependencies.** Databases (drivers, ORM config, connection settings — never secret values), queues, HTTP clients and base URLs, files and shares, scheduled-job targets. Each entry has `evidence` as `repo:path:line`.
 4. **Libraries.** From manifests, and lockfiles for exact versions. Set `status` to `outdated` or `abandoned` only with a stated reason in `evidence` (e.g. a deprecation notice in the repo, a documented end-of-life such as "Python 2.7 EOL 2020-01-01"); otherwise `unknown`. Use `current` only when the manifest pins the latest version you can verify from the repo itself.
-5. **Features and criticality.** Map each *Key feature* in `System.md` to the modules that implement it, using entry points, routes, commands, or jobs as evidence. `criticality`: `high` if the module implements a top-2 feature or something under *Must not stop*; `unused` if it matches *Unused features* or nothing imports, routes to, or schedules it (state the evidence in `## Gaps` of Architecture.md); `medium` if it implements another key feature; `low` otherwise.
+5. **Features and criticality.** Map each *Key feature* in `System.md` to the modules that implement it, using entry points, routes, commands, or jobs as evidence. Mappings from the interview win over the structural heuristic. `criticality`: `high` if the module implements a top-2 feature or something under *Must not stop*; `unused` only if it matches *Unused features*, or no feature maps to it AND nothing imports, routes to, or schedules it (state the evidence in `## Gaps` of Architecture.md); `medium` if it implements another key feature; `low` otherwise. A module that implements a *Key feature* or something under *Must not stop* is therefore `high` or `medium`, even if nothing references it in code.
 6. **Tests.** Where each module's tests live (`tests:`).
 7. **`mapped_at`.** `date +%Y-%m-%d`, and `git -C <path> rev-parse HEAD` per repo.
 8. **`Architecture.md`.** Diagrams and tables as defined in `curupira:knowledge-base`. Check that every node in the flowchart is a module id from `modules.yml` or an external from it.
@@ -35,7 +35,7 @@ In `map` mode on an existing map, keep module ids stable for modules that still 
 ## Workflow — `revise`
 
 1. Re-read both files, including the user's direct edits, `# NOTE:` comments in `modules.yml`, and `> NOTE:` lines in `Architecture.md`.
-2. Verify each requested change against the code before applying it; if the code contradicts a note, keep the evidence-backed version and explain under `## Open questions`.
+2. For interview-derived fields (`criticality`, `features`, `purpose`), the user's note or edit wins, with no code verification. Verify only factual claims (paths, dependencies, externals, libraries, versions) against the code before applying them; if the code contradicts a note, keep the evidence-backed version and explain under `## Open questions`.
 3. Keep `Architecture.md` consistent with `modules.yml`, and remove the notes you addressed.
 4. Return the summary; list every change made at the user's request under `## Decisions`.
 

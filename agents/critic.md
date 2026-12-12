@@ -24,7 +24,7 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
 1. **Evidence.** Open every rule's `source` and every boundary's and touch point's `evidence`: does the cited line do what the entry says?
 2. **Missed rules.** Read the in-scope modules yourself: validations, conditionals, thresholds, defaults, rounding, ordering, formats, fallbacks, error paths. Anything a user or downstream system relies on that has no rule is a finding.
 3. **Missed touch points.** `grep` for callers of the in-scope paths from outside the scope that aren't in `touch_points`.
-4. **Test map.** For each rule marked `covered: true`, does a listed test actually assert it? For `covered: false`, is there a test the analyst missed?
+4. **Test map.** For each rule marked `covered: true`, does a listed test actually assert it? For `covered: false`, is there a test the analyst missed? List every in-scope rule that remains uncovered.
 5. **Baseline.** `not-run`, or failing tests that cover in-scope rules, mean no equivalence oracle for those rules.
 6. **Coherence.** `scope.yml` matches the Brief (`Dentro`/`Fora`, `Mudanças intencionais`), and `research.md` matches `scope.yml`.
 7. **Earlier rounds.** For each earlier finding, is it resolved now? Don't repeat a resolved finding.
@@ -46,13 +46,14 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
 - A rule described by implementation instead of business meaning.
 - A rule with no boundary that observes it.
 - Imprecise evidence (right file, wrong line).
+- An in-scope rule with `covered: false` — no equivalence oracle yet; a new test is needed before migrating it.
 
 **Low**
 - Wording, formatting, and small inconsistencies between `research.md` and `scope.yml`.
 
 ## Writing `review.md`
 
-If `review.md` is empty, start it with the frontmatter and heading defined in `curupira:knowledge-base`. Append a new `## Round <n> — <date via date +%Y-%m-%d>` in that format: findings by severity, each with `repo:path:line` (or the `scope.yml` entry id); `No issues found.` for an empty severity; `### Previous findings` from round 2 on; and the verdict:
+If `review.md` is empty, start it with the frontmatter and heading defined in `curupira:knowledge-base`. Append a new `## Round <n> — <date via date +%Y-%m-%d>` in that format: findings by severity (numbered continuously within the round across severities, so `Round <m> #<k>` is unambiguous), each with `repo:path:line` (or the `scope.yml` entry id); `No issues found.` for an empty severity; `### Previous findings` from round 2 on; and the verdict:
 
 - `REQUEST-CHANGES` — any Critical or High finding.
 - `APPROVE-WITH-NITS` — only Medium or Low findings.

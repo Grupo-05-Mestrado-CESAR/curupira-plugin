@@ -1,7 +1,7 @@
 ---
 description: Discover a migration in a curupira system — scope it with you behind a strict brief, analyze its business rules, test coverage, and legacy test baseline, get an independent review, and refine it with you until approved.
 argument-hint: "[system] [\"what to modernize\"] | <Migration Name>"
-allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/create-migration.sh":*), Bash(ls:*), Bash(date:*)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/create-migration.sh":*), Bash(ls:*), Bash(date:*), Bash(git -C:*)
 model: sonnet
 ---
 
@@ -79,7 +79,7 @@ Read the Brief back and ask for **explicit confirmation**. On confirmation: set 
    - Compare each rule's `status` in `scope.yml` with this round's starting snapshot from step 1. That captures both the user's direct edits and the analyst's changes. Log every change as a decision (`R-xxx: inferred → confirmed`).
    - Write the analyst's other `## Decisions` to the Decision Log, skipping items that restate a status change already logged.
 4. Repeat 1–3 until the user **explicitly** approves the discovery.
-5. **Approval gate:** if any rule is still `inferred`, list those rules and ask whether to accept them as they are; accepting is logged as a decision. Then set status `discovered` (event: `discovery approved`) and show the final summary: the Brief in one paragraph, rules by status, uncovered rules, baseline, the files in the migration folder, and the follow-up migrations. Planning (Pipeline 2) isn't available yet — say so.
+5. **Approval gate:** first re-read `scope.yml` and log any rule-status difference from the current round's snapshot (the user may have edited it without a further round). If `> NOTE:` or `# NOTE:` notes remain in `research.md` or `scope.yml`, run step 3 first. Then, if any rule is still `inferred`, list those rules and ask whether to accept them as they are; accepting is logged as a decision. Then set status `discovered` (event: `discovery approved`) and show the final summary: the Brief in one paragraph, rules by status, uncovered rules, baseline, the files in the migration folder, and the follow-up migrations. Planning (Pipeline 2) isn't available yet — say so.
 
 ## Rules
 

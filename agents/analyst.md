@@ -33,7 +33,7 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
    - `boundaries`: the `B-xx` that observe the rule.
    - No evidence → no rule: put it under Open Questions.
 6. **Test map.** For each rule, the tests that exercise its code path **and assert its outcome** (`repo:path:line` of the test). A test that runs the code without asserting the rule doesn't count. `covered: true` when at least one test asserts it.
-7. **Baseline.** For each repo with in-scope modules, run its `test_command` from the repo root, stating the command and why before running it (per-command approval). Prefer running only the in-scope modules' tests when the runner can select them cheaply; record the exact command used.
+7. **Baseline.** For each repo with in-scope modules, run its `test_command` from the repo's `path`, stating the command and why before running it (per-command approval). Prefer running only the in-scope modules' tests when the runner can select them cheaply; record the exact command used.
    - Record `status: ran`, `command`, `commit` (`git -C <path> rev-parse HEAD`), `ran_at` (`date +%Y-%m-%dT%H:%M`), `passed` (count), `failed` (test ids as the runner prints them).
    - `flaky`: only tests that failed and then passed when re-run once on their own; skip the re-run if the runner can't select a single test.
    - If `test_command` is empty, the command is denied, or it can't run (build error, missing dependency, missing service): `status: not-run` and `reason`. Don't fix the environment. Report it under `## Open questions` in your summary as `Baseline not-run: <reason>`.
