@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Score a discovery run of the legacy-sample fixture.
+# Score a discovery (and optionally planning) run of the legacy-sample fixture.
 # Usage: tests/score.sh "<vault>/<system>" "<vault>/<system>/Migrations/<yyyymm - Name>" [plan.yml]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

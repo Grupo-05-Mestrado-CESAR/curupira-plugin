@@ -29,7 +29,7 @@ If you received user notes from chat, they narrow or refine the plan's goal on t
 
 1. **Strategy.** Choose `in-place` or `incremental` and justify it in `## Approach`, including the alternative you discarded and why. If only a rewrite or translation of the legacy would resolve the Dor, **don't plan**: return `Out of scope: <reason>` under `## Open questions`, leave both files empty, and stop.
 2. **Prerequisites.** Turn every open assumption and Open Question in `research.md` into an item under `## Prerequisites` (what to confirm, how, and which phase needs it).
-3. **P1 — equivalence on the legacy.** Design the harness, the seeded data, and one `T-xxx` per rule (or per group of rules observed at the same boundary). Compare sets, not sequences, when order is undefined. Give the exact command that runs the tests. P1 runs against the legacy, changes no production code, and must end green. A test that fails on the legacy today (`baseline.failed`) and covers an in-scope rule is fixed or replaced in P1 to assert the legacy's real behavior.
+3. **P1 — equivalence on the legacy.** Design the harness, the seeded data, and one `T-xxx` per rule (or per group of rules observed at the same boundary). Compare sets, not sequences, when order is undefined. Give the exact command that runs the tests. P1 runs against the legacy, changes no production code, and must end green. A test that fails on the legacy today (`baseline.failed`) and covers an in-scope rule is fixed or replaced in P1 to assert the legacy's real behavior. Exception: if the rule is `intentional-change`, the failing test is not rewritten to the legacy behavior; it becomes, or seeds, that rule's `new-behavior` test and stays out of P1's green run.
 4. **Later phases.** Each phase is small enough to verify on its own, names real paths, modules, and commands, and lists `rules`, `verify_with`, and `depends_on`. Order phases so that no module changes before one it depends on (see `modules.yml`) when that would break the tests.
 5. **Intentional changes.** For each `intentional-change` rule, add a `new-behavior` test written before the phase that changes the behavior.
 6. **Validation.** Map every Critério de sucesso of the Brief to the phase or test that proves it.
@@ -56,4 +56,5 @@ If you received user notes from chat, they narrow or refine the plan's goal on t
 - Write only `plan.md` and `plan.yml`; never the migration note, `scope.yml`, `research.md`, `review.md`, the system files, or the repos.
 - Never include a module outside `scope.yml` `in_scope`, and never change a rule's status.
 - Name real tools, paths, modules, and commands — no generic filler steps.
+- In every mode, keep `plan.md` and `plan.yml` consistent and check them against *Plan format rules* before writing.
 - Never read `forbidden_paths` or secret files; never write secret values.

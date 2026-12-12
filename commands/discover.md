@@ -22,6 +22,7 @@ If `$ARGUMENTS` names an existing migration (*Existing migration* rule in `curup
 - `researching` → Phase 2
 - `in-review` → Phase 3 if `review.md` has no round yet, otherwise Phase 4
 - `discovered` → show the final summary (Phase 4, last step) and stop.
+- `planning` or `planned` → discovery is done; point the user to `/curupira:plan <Name>` and stop.
 
 ## Phase 0 — Preparation
 

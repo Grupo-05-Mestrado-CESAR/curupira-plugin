@@ -92,7 +92,9 @@ Read `System.md`, `modules.yml`, the migration note (Brief and Decision Log), `s
 - A phase after P1 that changes code without `verify_with` for the rules it touches.
 - Phase order violates module dependencies.
 - A Critério de sucesso with no proof in `## Validation`.
-- A test that fails on the legacy kept as an oracle without being fixed in P1.
+- A test that fails on the legacy kept as an oracle without being fixed in P1 (unless its rule is `intentional-change`, in which case it belongs to a `new-behavior` test).
+- An `obsolete` rule that appears in `tests` or `phases`.
+- A `new-behavior` test written after the phase that changes its behavior.
 
 **Medium**
 - A phase too large to verify on its own.

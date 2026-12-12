@@ -19,9 +19,11 @@ Whenever this command says "set status `<s>`": update the frontmatter `status:` 
 
 Resolve the migration with the *Existing migration* rule in `curupira:conventions` (its `system:` is authoritative); if `$ARGUMENTS` is empty, ask which migration. Read its `status`, say where you're starting, and jump:
 - `discovered` → Phase 0
-- `planning` → Phase 2 if `plan.yml` has `phases`, otherwise Phase 1
+- `planning` → Phase 3 if `## Status Log` contains `plan reviewed`; otherwise Phase 2 if `plan.yml` has `phases`; otherwise Phase 1
 - `planned` → show the final summary (Phase 3, last step) and stop
 - anything else → stop: the discovery isn't finished — run `/curupira:discover <Name>` first.
+
+On any resume past Phase 0, still run Phase 0 steps 1 and 3 (read the files; stale-map check) before jumping.
 
 ## Phase 0 — Preparation
 
@@ -33,13 +35,14 @@ Resolve the migration with the *Existing migration* rule in `curupira:convention
 ## Phase 1 — Draft
 
 1. Spawn **`curupira:planner`** with the **system name**, the **migration folder path**, and mode **`draft`**. Wait for its summary.
-2. **Out of scope:** if its `## Open questions` contains `Out of scope: <reason>`, show the reason and ask how to proceed — for example, adjust the scope with `/curupira:discover`, or plan anyway with a narrower goal (spawn **`curupira:planner`** again in mode `draft`, passing that goal as **user notes from chat**). Log the decision. If the user decides not to plan, the status stays `discovered`; stop.
+2. **Out of scope:** if its `## Open questions` contains `Out of scope: <reason>`, show the reason and ask how to proceed — for example, start a new, narrower migration with `/curupira:discover <system> "<what to modernize>"`, or plan anyway with a narrower goal (spawn **`curupira:planner`** again in mode `draft`, passing that goal as **user notes from chat**). Log the decision. If the user decides not to plan, the status stays `discovered`; stop.
 3. Otherwise relay the summary (strategy, phases, tests, rules covered, prerequisites), set status `planning` (event: `plan drafted`), and announce and write its `## Decisions` to the Decision Log — including the chosen strategy.
 
 ## Phase 2 — Independent review
 
 1. Spawn **`curupira:critic`** with the **system name**, the **migration folder path**, and mode **`plan`**. Relay the verdict and the findings by severity in the chat.
-2. If the verdict is `REQUEST-CHANGES`: spawn **`curupira:planner`** with mode **`fix-review`** and the critic's findings, stating they are from **round 1**; relay its per-finding outcomes; write its `## Decisions` to the Decision Log. Then spawn **`curupira:critic`** in mode `plan` once more, passing the first round's findings as **previous plan findings**. Continue to Phase 3 whatever the second verdict is — no more automatic rounds.
+2. If the verdict is `REQUEST-CHANGES`: spawn **`curupira:planner`** with mode **`fix-review`** and the critic's findings, stating they are from **round 1**; relay its per-finding outcomes; write its `## Decisions` to the Decision Log. Then spawn **`curupira:critic`** in mode `plan` once more, passing the first round's findings as **previous plan findings**. Continue whatever the second verdict is — no more automatic rounds.
+3. Prepend `- [mm/dd]: plan reviewed` to `## Status Log` (an event only, not a status change), then go to Phase 3.
 
 ## Phase 3 — Your review
 

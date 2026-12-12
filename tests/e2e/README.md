@@ -10,7 +10,7 @@ export CURUPIRA_VAULT="$(mktemp -d)/Curupira" && mkdir -p "$CURUPIRA_VAULT"
 
 Start Claude Code with that variable set and the plugin installed from this clone. Use a permission mode that prompts (not bypass), so the baseline run asks for approval.
 
-The fixture lives inside this repo, so `mapped_at` records this repo's HEAD; committing between runs makes `discover` report a stale map — choose "continue".
+The fixture lives inside this repo, so `mapped_at` records this repo's HEAD; committing between runs makes `discover` and `plan` report a stale map — choose "continue".
 
 ## 1. `/curupira:new-system legacy-sample`
 
@@ -89,4 +89,4 @@ M=$(ls -d "$CURUPIRA_VAULT/legacy-sample/Migrations/"*" - Modernize Billing Engi
 tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$M" "$M/plan.yml"
 ```
 
-Reference targets for the plan lines: `p1 equivalence yes`, `rule coverage 1.00` (every matched in-scope rule has a test; unmatched rules count as missing, so coverage can't exceed discovery recall), `out-of-scope modules: -`.
+Reference targets for the plan lines: `p1 equivalence yes`, `rule coverage` equal to the discovery recall from section 3 (unmatched rules count as missing), `out-of-scope modules: -`.
