@@ -13,3 +13,4 @@ agent cartographer
 agent analyst
 agent critic
 command discover
+skill list-systems
