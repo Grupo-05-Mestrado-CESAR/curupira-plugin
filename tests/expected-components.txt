@@ -1,0 +1,4 @@
+# kind name — required plugin components; checked by tests/validate-plugin.sh
+file .claude-plugin/plugin.json
+file .claude-plugin/marketplace.json
+file README.md

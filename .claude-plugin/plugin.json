@@ -1,0 +1,11 @@
+{
+  "name": "curupira",
+  "description": "System modernization pipeline — discovery, planning, execution — with Obsidian as the knowledge base",
+  "version": "0.1.0",
+  "author": {
+    "name": "Lucas Gabriel"
+  },
+  "skills": [
+    "./skills"
+  ]
+}
