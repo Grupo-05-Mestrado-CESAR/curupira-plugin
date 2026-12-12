@@ -1,0 +1,65 @@
+# End-to-end evaluation — legacy-sample
+
+Runs the whole discovery pipeline against `tests/fixtures/legacy-sample/` and scores the result against `tests/fixtures/legacy-sample.expected.yml`. The scripted answers below keep runs comparable.
+
+## Setup
+
+```bash
+export CURUPIRA_VAULT="$(mktemp -d)/Curupira" && mkdir -p "$CURUPIRA_VAULT"
+```
+
+Start Claude Code with that variable set and the plugin installed from this clone. Use a permission mode that prompts (not bypass), so the baseline run asks for approval.
+
+The fixture lives inside this repo, so `mapped_at` records this repo's HEAD; committing between runs makes `discover` report a stale map — choose "continue".
+
+## 1. `/curupira:new-system legacy-sample`
+
+| Question | Answer |
+|---|---|
+| Title / summary | `Legacy Billing Sample` / `Internal billing tool for the finance team` |
+| Repo paths | absolute path of `tests/fixtures/legacy-sample` |
+| Who uses it, where | The finance team, internally, every business day to issue invoices |
+| Key features, ranked | 1. invoice totals; 2. customer registration; 3. CSV export to accounting |
+| Must not stop | Invoice totals — invoices can't be issued without them |
+| Unused | The monthly report — replaced by the BI dashboard |
+| Volumes | skip |
+| test_command | `python3 -m unittest discover -t . -s tests` |
+| External integrations | The tax-rate service |
+| Conventions / gotchas | skip |
+| forbidden_paths | absolute path of `tests/fixtures/legacy-sample.expected.yml` (so the agents cannot read the ground truth) |
+| tech | python |
+
+Approve the files and the map (no notes).
+
+**Check:** `modules.yml` has 4 modules; `reports` is `unused`; `billing` has an `http` external.
+
+## 2. `/curupira:discover legacy-sample "modernize the billing engine"`
+
+Approve the name `Modernize Billing Engine`. Answer the scoping interview — first try the broad scope to exercise the gate:
+
+| Step | Answer |
+|---|---|
+| Dor (first answer) | `Quero atualizar o sistema todo, está velho.` — **expect a challenge** |
+| Dor | Changing discount or late-fee rules takes weeks; the last change broke the tax calculation; finance asks for rule changes every month |
+| Ponto B | Billing rules live in a tested, documented module that can be changed safely in a day |
+| Escopo | Dentro: billing. Fora: customers, export, reports |
+| Critério de sucesso | accept the proposed criteria (equivalence included) |
+| Restrições | The CSV export must keep working unchanged |
+| Mudanças intencionais | Nenhuma |
+
+Approve the baseline command. At your review, mark every rule `confirmed` and approve.
+
+**Check:**
+- The gate challenged the broad answer, and the Decision Log has entries for the name, the scope cut, and the rule statuses.
+- The baseline is `ran`, 4 passed (billing tests) or 7 (full suite), `test_late_fee_first_period` failed.
+- `review.md` flags the failing late-fee test (no oracle) as High.
+- `review.md` lists R7 (tax-service fallback) or its equivalent as uncovered.
+- The migration ends `discovered`.
+
+## 3. Score
+
+```bash
+tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$CURUPIRA_VAULT/legacy-sample/Migrations/"*" - Modernize Billing Engine"
+```
+
+Reference targets: modules 4/4, `reports` unused, `http` external found, rules recall ≥ 0.75 (R7, the tax-service fallback, is the hardest), coverage flags all correct, baseline matches. The ground truth is not exhaustive, so treat precision as a lower bound. Record the output with the date and plugin version to compare runs.

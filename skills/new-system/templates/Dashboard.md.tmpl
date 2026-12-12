@@ -1,0 +1,33 @@
+---
+type: moc
+tags:
+  - type/moc
+---
+Requires the Dataview community plugin; without it this note just shows the queries.
+
+## Systems
+
+```dataview
+LIST
+FROM #type/system
+WHERE !contains(file.folder, "_Removed/")
+SORT file.folder ASC
+```
+
+## Migrations in progress
+
+```dataview
+TABLE system, status, created
+FROM #type/migration
+WHERE status != "discovered" AND !contains(file.folder, "/Archive/") AND !contains(file.folder, "_Removed/")
+SORT system ASC, created DESC
+```
+
+## Discovered migrations
+
+```dataview
+TABLE system, created
+FROM #type/migration
+WHERE status = "discovered" AND !contains(file.folder, "_Removed/")
+SORT system ASC, created DESC
+```

@@ -1,0 +1,24 @@
+# curupira system config — exact values read by commands, agents, and scripts.
+# Prose context (usage, features, conventions) lives in System.md next to this file.
+
+name: {{name}}                      # kebab-case; the system's vault folder
+title: "{{title}}"
+summary: "{{summary}}"              # one line, shown by list-systems
+
+repos:                              # every repo the system's migrations may touch
+{{#repos}}
+  - name: {{repo_name}}
+    path: "{{repo_path}}"           # local checkout
+    role: {{repo_role}}             # app | infra | config | docs
+    main_branch: {{repo_main_branch}}
+    context_doc: "{{repo_context_doc}}"   # repo's own context doc; empty if none
+    test_command: "{{repo_test_command}}"   # run from the repo's path; empty if none
+{{/repos}}
+
+environments: [{{environments}}]    # e.g. dev, qa, prod
+promotion: [{{promotion}}]          # promotion order
+
+tags:
+  tech: [{{tags_tech}}]             # controlled vocabulary for tech/* tags
+
+forbidden_paths: [{{forbidden_paths}}]   # quoted strings, e.g. ["secrets/", ".env"]

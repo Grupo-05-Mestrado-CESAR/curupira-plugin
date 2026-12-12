@@ -1,0 +1,15 @@
+{
+  "name": "curupira",
+  "description": "curupira Claude Code plugin marketplace",
+  "owner": {
+    "name": "Lucas Gabriel"
+  },
+  "plugins": [
+    {
+      "name": "curupira",
+      "description": "System modernization pipeline — discovery, planning, execution — with Obsidian as the knowledge base",
+      "source": ".",
+      "version": "0.1.0"
+    }
+  ]
+}

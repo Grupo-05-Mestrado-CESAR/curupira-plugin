@@ -1,0 +1,16 @@
+# kind name — required plugin components; checked by tests/validate-plugin.sh
+file .claude-plugin/plugin.json
+file .claude-plugin/marketplace.json
+file README.md
+script create-migration.sh
+skill knowledge-base
+skill conventions
+file skills/new-system/templates/System.md.tmpl
+file skills/new-system/templates/system.yml.tmpl
+file skills/new-system/templates/Dashboard.md.tmpl
+skill new-system
+agent cartographer
+agent analyst
+agent critic
+command discover
+skill list-systems

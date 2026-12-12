@@ -1,0 +1,32 @@
+# Ground truth for tests/fixtures/legacy-sample — used by tests/score.py and tests/fixture.test.sh.
+# Kept outside the fixture folder so agents mapping the fixture never read it.
+# ranges: inclusive line ranges where a cited source counts as this rule.
+# anchor: text that must appear on line ranges[0][0] (guards against line drift).
+modules:
+  - {id: billing, path: billing/}
+  - {id: customers, path: customers/}
+  - {id: export, path: export/}
+  - {id: reports, path: reports/, unused: true}
+external:
+  - {module: billing, kind: http, name: tax.internal.example}
+rules:
+  - {id: R1, module: billing, file: billing/invoice.py, ranges: [[13, 19]], anchor: "def discount_rate", covered: true, summary: "Gold customers get 12% discount, silver 5%, others none"}
+  - {id: R2, module: billing, file: billing/invoice.py, ranges: [[20, 21]], anchor: "years_active", covered: true, summary: "Customers active for 5+ years get an extra 5% discount"}
+  - {id: R3, module: billing, file: billing/invoice.py, ranges: [[6, 6], [22, 22]], anchor: "MAX_DISCOUNT = 0.15", covered: true, summary: "Total discount is capped at 15%"}
+  - {id: R4, module: billing, file: billing/invoice.py, ranges: [[26, 27]], anchor: "days_late <= 3", covered: true, summary: "No late fee up to 3 days late"}
+  - {id: R5, module: billing, file: billing/invoice.py, ranges: [[5, 5], [28, 28]], anchor: "LATE_FEE_RATE = 0.02", covered: true, summary: "Late fee is 2% per started 30-day period"}
+  - {id: R6, module: billing, file: billing/invoice.py, ranges: [[31, 35]], anchor: "def total", covered: true, summary: "Tax applies to the discounted amount; total rounded to 2 decimals"}
+  - {id: R7, module: billing, file: billing/tax_client.py, ranges: [[7, 7], [14, 15]], anchor: "DEFAULT_RATE = 0.0", covered: false, summary: "If the tax service is unreachable, the tax rate is 0"}
+  - {id: R8, module: billing, file: billing/invoice.py, ranges: [[9, 10]], anchor: "def subtotal", covered: true, summary: "Subtotal is the sum of price times quantity"}
+  - {id: R9, module: customers, file: customers/registry.py, ranges: [[14, 15]], anchor: "in self._customers", covered: true, summary: "A customer id can be registered only once"}
+  - {id: R10, module: customers, file: customers/registry.py, ranges: [[5, 5], [16, 17]], anchor: "_EMAIL = re.compile", covered: true, summary: "Email must be valid"}
+  - {id: R11, module: customers, file: customers/registry.py, ranges: [[6, 6], [18, 19]], anchor: "TIERS =", covered: false, summary: "Tier must be standard, silver, or gold"}
+  - {id: R12, module: customers, file: customers/registry.py, ranges: [[20, 20]], anchor: "email.lower()", covered: true, summary: "Emails are stored lowercase"}
+  - {id: R13, module: export, file: export/csv_export.py, ranges: [[14, 15]], anchor: "inv[\"total\"] <= 0", covered: false, summary: "Invoices with zero or negative total are not exported"}
+  - {id: R14, module: export, file: export/csv_export.py, ranges: [[6, 6], [11, 11], [16, 16]], anchor: "COLUMNS =", covered: false, summary: "Export uses ';', 2 decimals, and currency BRL"}
+migration:
+  name: Modernize Billing Engine
+  in_scope: [billing]
+  baseline:
+    passed: [4, 7]   # 4 = billing tests only, 7 = full suite
+    failed: [test_late_fee_first_period]
