@@ -3,3 +3,5 @@ file .claude-plugin/plugin.json
 file .claude-plugin/marketplace.json
 file README.md
 script create-migration.sh
+skill knowledge-base
+skill conventions
