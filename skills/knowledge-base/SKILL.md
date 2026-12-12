@@ -189,6 +189,8 @@ baseline:
   flaky: ["<test id>"]
 ```
 
+With several repos in scope, `baseline` stays a single object: `command` lists each command as `<repo>: <command>` separated by `; `, `commit` becomes a map `{<repo>: <sha>}`, `passed` is the sum, each `failed`/`flaky` entry is prefixed `<repo>: `, and `status` is `not-run` if any repo didn't run (`reason` names the repo and why).
+
 ## `research.md`
 
 ```markdown

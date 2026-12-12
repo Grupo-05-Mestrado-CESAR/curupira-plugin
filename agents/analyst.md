@@ -36,7 +36,8 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
 7. **Baseline.** For each repo with in-scope modules, run its `test_command` from the repo root, stating the command and why before running it (per-command approval). Prefer running only the in-scope modules' tests when the runner can select them cheaply; record the exact command used.
    - Record `status: ran`, `command`, `commit` (`git -C <path> rev-parse HEAD`), `ran_at` (`date +%Y-%m-%dT%H:%M`), `passed` (count), `failed` (test ids as the runner prints them).
    - `flaky`: only tests that failed and then passed when re-run once on their own; skip the re-run if the runner can't select a single test.
-   - If `test_command` is empty, the command is denied, or it can't run (build error, missing dependency, missing service): `status: not-run` and `reason`. Don't fix the environment.
+   - If `test_command` is empty, the command is denied, or it can't run (build error, missing dependency, missing service): `status: not-run` and `reason`. Don't fix the environment. Report it under `## Open questions` in your summary as `Baseline not-run: <reason>`.
+   - Several repos: aggregate into the single `baseline` object as defined under `scope.yml` in `curupira:knowledge-base`.
    - In `research.md`, list the rules whose covering tests fail today — they have no equivalence oracle yet.
 8. **Write** `scope.yml` and `research.md`. Keep the Business Rules table in `research.md` identical in content to `scope.yml` `rules`.
 9. **Return** the summary per the *Subagent return contract* in `curupira:conventions`: rule count by status, uncovered rules, baseline result, boundaries, touch points. Under `## Decisions`, list interpretation choices you made (e.g. "treated the nightly job as outside the boundary").
@@ -58,5 +59,6 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
 
 - Write only `scope.yml` and `research.md`; never the migration note, `review.md`, or the system files.
 - Every rule, boundary, and touch point has evidence in the code.
-- The only command that executes the system's code is `test_command`.
+- The only command that executes the system's code is `test_command`, or a narrowed form of it that selects tests.
+- Never revert a rule status the user set (`confirmed`, `obsolete`, `intentional-change`), in any mode.
 - Never read `forbidden_paths` or secret files; never write secret values.
