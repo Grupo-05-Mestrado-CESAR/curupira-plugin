@@ -76,7 +76,9 @@ Run it after section 2 ends `discovered`.
 
 **Check:**
 - The Decision Log has an entry for the strategy and one for the plan approval.
-- `plan.yml` has `P1` writing only `equivalence` tests, run against the legacy.
+- `plan.yml` P1's `verify_with` has only `equivalence` tests, run against the legacy (P1 may also write `new-behavior` tests outside it).
+- `plan.yml` has `test_commands` with a command for the fixture repo.
+- Any phase that bundles several changes has `bundled_because`.
 - The failing `test_late_fee_first_period` is fixed or replaced in P1 (it asserts 1% where the legacy charges 2%), not kept as an oracle.
 - R7 (tax-service fallback), uncovered today, has an `equivalence` test.
 - No phase lists `customers`, `export`, or `reports`.

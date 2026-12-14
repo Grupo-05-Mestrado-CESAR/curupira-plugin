@@ -9,11 +9,13 @@ model: sonnet
 
 Orchestrate the planning of a migration. Migration: **$ARGUMENTS**
 
-You are the orchestrator. Run the phases in order — they are **sequential**. You own the migration note (frontmatter, Migration Information, Status Log, Decision Log); you never edit the Brief, `plan.md`, `plan.yml`, `scope.yml`, `research.md`, `review.md`, or the system's repos.
+You are the orchestrator. Run the phases in order — they are **sequential**. You own the migration note (frontmatter, Migration Information, Status Log, Decision Log); you never edit the Brief (except under *Discovery amendments* below), `plan.md`, `plan.yml`, `scope.yml`, `research.md`, `review.md`, or the system's repos.
 
 **First, load the `curupira:conventions` and `curupira:knowledge-base` skills.** Log decisions per *Decision logging* in `curupira:conventions` throughout.
 
 Whenever this command says "set status `<s>`": update the frontmatter `status:` and **Status** under Migration Information, and prepend `- [mm/dd]: <event>` to `## Status Log` (date via `date +"%m/%d"`).
+
+Whenever an agent's `## Open questions` contains `Discovery amendment needed: …` lines, apply them as described in *Discovery amendments* below before continuing.
 
 ## Resume
 
@@ -50,11 +52,21 @@ On any resume past Phase 0, still run Phase 0 steps 1 and 3 (read the files; sta
 2. Invite the user to open `plan.md` and `plan.yml`: edit directly, or leave `> NOTE:` / `# NOTE:` notes. They can also answer in chat.
 3. Spawn **`curupira:planner`** with mode **`incorporate-notes`**, passing anything the user said in chat as **user notes from chat**. Relay its summary and write its `## Decisions` to the Decision Log (strategy changed, phase cut, reordered, merged).
 4. Repeat 1–3 until the user **explicitly** approves the plan.
-5. **Approval gate:** if `> NOTE:` or `# NOTE:` notes remain in `plan.md` or `plan.yml`, run step 3 first. Then check `plan.yml` against *Plan format rules* 1, 2, 3, and 6 in `curupira:knowledge-base`: `P1` writes only `equivalence` tests; every `inferred`/`confirmed` rule in `scope.yml` has an `equivalence` test; every `intentional-change` rule has a `new-behavior` test; no phase lists a module outside `in_scope`. List any failure and ask whether to accept the plan as it is; accepting is logged as a decision. Then set status `planned` (event: `plan approved`), log the approval, and show the final summary: strategy, phases, tests by kind, prerequisites, and the files in the migration folder. Execution (Pipeline 3) isn't available yet — say so.
+5. **Approval gate:** if `> NOTE:` or `# NOTE:` notes remain in `plan.md` or `plan.yml`, run step 3 first. Then apply any pending discovery amendments (see *Discovery amendments*). Then check `plan.yml` against *Plan format rules* 1, 2, 3, and 6 in `curupira:knowledge-base`, and its `test_commands`: `P1`'s `verify_with` is non-empty and contains only `equivalence` tests, and P1 writes at least one `equivalence` test; every `inferred`/`confirmed` rule in `scope.yml` has an `equivalence` test; every `intentional-change` rule has a `new-behavior` test; no phase lists a module outside `in_scope`; `test_commands` has a command for every repo with in-scope modules. List any failure and ask whether to accept the plan as it is; accepting is logged as a decision. Then set status `planned` (event: `plan approved`), log the approval, and show the final summary: strategy, phases, tests by kind, prerequisites, and the files in the migration folder. Execution (Pipeline 3) isn't available yet — say so.
+
+## Discovery amendments
+
+When a decision makes the approved discovery wrong, correct it at the source (*Discovery amendments* in `curupira:knowledge-base`). For each `Discovery amendment needed: <item> — <what is now true> — <Decision Log entry>` line returned by an agent:
+
+1. Announce it in one line and apply it without asking — the decision is already in the Decision Log.
+2. **Brief item:** rewrite that Brief field with what is now true and append ` — emendado em [mm/dd], ver Decision Log` to the amended item. This is the only edit this command makes to the Brief.
+3. **R-xxx / B-xx items:** collect them and spawn **`curupira:analyst`** once with mode **`incorporate-notes`**, passing the amendments as **user notes from chat** and telling it to keep every R-xxx and B-xx id. Relay its summary.
+4. Prepend `- [mm/dd]: discovery amended` to `## Status Log`.
+5. If an amended rule is used by the plan, spawn **`curupira:planner`** with mode **`incorporate-notes`**, passing the amendments as user notes, so `plan.md` and `plan.yml` match.
 
 ## Rules
 
 - Sequential: preparation → draft → critic → your review.
-- Only the migration note's frontmatter, Migration Information, Status Log, and Decision Log are yours to edit.
+- Only the migration note's frontmatter, Migration Information, Status Log, and Decision Log are yours to edit, plus Brief items under *Discovery amendments*.
 - The repos are read-only (*Read-only repositories* in `curupira:conventions`).
 - Announce each phase transition clearly.
