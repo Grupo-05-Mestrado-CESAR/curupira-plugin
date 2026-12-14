@@ -74,15 +74,16 @@ Read `System.md`, `modules.yml`, the migration note (Brief and Decision Log), `s
 1. **Format rules.** Check every rule under *Plan format rules* in `curupira:knowledge-base`, one by one, against `plan.yml` and `scope.yml`.
 2. **Brief.** The plan stays inside the Ponto B and honors every Restrição; every Critério de sucesso maps to a phase or test in `## Validation`.
 3. **Prerequisites.** Every open assumption and Open Question in `research.md` is either resolved in the plan or listed under `## Prerequisites`.
-4. **Feasibility.** Each phase is small enough to verify on its own, its steps name real paths, modules, and commands, and risky phases have a rollback.
+4. **Feasibility.** Each phase introduces one change that can be verified and reverted on its own (or justifies a bundle in `bundled_because`), its steps name real paths, modules, and commands, and risky phases have a rollback.
 5. **Strategy.** `strategy` is `in-place` or `incremental` and the rationale fits the Brief and the scope.
 6. **Consistency.** `plan.md` and `plan.yml` describe the same phases, tests, and rules.
 7. **Previous findings.** For each finding you received, is it resolved now? Don't repeat a resolved finding.
+8. **Discovery drift.** If a decision in the Decision Log contradicts the Brief, `scope.yml`, or `research.md`, add `Discovery amendment needed: <Brief field | R-xxx | B-xx> — <what is now true> — <Decision Log entry>` to your `## Open questions` (*Discovery amendments* in `curupira:knowledge-base`). It isn't a finding against the plan.
 
 ### Severity
 
 **Critical**
-- P1 isn't the equivalence phase, or it changes production code.
+- P1's `verify_with` is empty or contains a test that isn't `equivalence`, P1 writes no `equivalence` test, or P1 changes production code.
 - A phase touches a module outside `scope.yml` `in_scope`.
 - The plan contradicts the Brief: it ignores a Restrição or changes something outside the Ponto B.
 
@@ -95,9 +96,10 @@ Read `System.md`, `modules.yml`, the migration note (Brief and Decision Log), `s
 - A test that fails on the legacy kept as an oracle without being fixed in P1 (unless its rule is `intentional-change`, in which case it belongs to a `new-behavior` test).
 - An `obsolete` rule that appears in `tests` or `phases`.
 - A `new-behavior` test written after the phase that changes its behavior.
+- `test_commands` missing, or without a command for a repo with in-scope modules.
 
 **Medium**
-- A phase too large to verify on its own.
+- A phase that bundles changes which could be verified and reverted separately, without `bundled_because`.
 - A research prerequisite ignored.
 - A risky phase without rollback.
 - `plan.md` and `plan.yml` diverge.
