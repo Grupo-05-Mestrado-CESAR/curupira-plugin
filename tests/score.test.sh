@@ -80,5 +80,19 @@ expect "plan: out-of-scope modules: -"
 out=$(python3 "$HERE/score.py" "$tmp/expected.json" "$tmp/modules.json" "$tmp/scope.json" "$tmp/plan-nb-in-green.json" 2>&1)
 expect "plan: p1 equivalence no"
 
+cat > "$tmp/plan-existing.json" <<'EOF2'
+{"tests": [{"id": "T-001", "kind": "equivalence", "status": "existing", "rules": ["R-001"]}],
+ "phases": [{"id": "P1", "modules": ["alpha"], "verify_with": ["T-001"]}]}
+EOF2
+cat > "$tmp/plan-unwritten.json" <<'EOF2'
+{"tests": [{"id": "T-001", "kind": "equivalence", "status": "to-write", "rules": ["R-001"]}],
+ "phases": [{"id": "P1", "modules": ["alpha"], "verify_with": ["T-001"]}]}
+EOF2
+
+out=$(python3 "$HERE/score.py" "$tmp/expected.json" "$tmp/modules.json" "$tmp/scope.json" "$tmp/plan-existing.json" 2>&1)
+expect "plan: p1 equivalence yes"
+out=$(python3 "$HERE/score.py" "$tmp/expected.json" "$tmp/modules.json" "$tmp/scope.json" "$tmp/plan-unwritten.json" 2>&1)
+expect "plan: p1 equivalence no"
+
 [[ $fail -eq 0 ]] && echo "OK: score.py"
 exit $fail

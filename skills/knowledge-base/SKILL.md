@@ -151,6 +151,7 @@ When a later decision (Decision Log) makes the approved discovery wrong, the dis
 
 - Agents signal it under `## Open questions`, one line per item: `Discovery amendment needed: <Brief field | R-xxx | B-xx> — <what is now true> — <Decision Log entry>`.
 - The orchestrator rewrites the affected Brief field with what is now true and appends ` — emendado em [mm/dd], ver Decision Log` to the amended item; the analyst updates `scope.yml` and `research.md` through `incorporate-notes`.
+- An amendment is applied without asking only when the cited entry is a user decision already in the Decision Log; when it comes from an agent's own choice, the user confirms it first, and a declined amendment is logged as a decision and not applied.
 - Rule (R-xxx) and boundary (B-xx) ids are never renumbered; later artifacts reference them.
 - The Status Log records `- [mm/dd]: discovery amended`.
 
@@ -321,7 +322,7 @@ phases:
 5. Every phase after P1 that changes code has `verify_with` containing the `equivalence` tests of all `rules` of that phase (except `intentional-change` rules, verified by their `new-behavior` tests).
 6. `phases[].modules` contains only ids from `scope.yml` `in_scope`.
 7. `depends_on` respects the module dependencies in `modules.yml`: a module isn't changed before one it depends on when that would break the tests.
-8. Each phase introduces **one change** that can be verified and reverted on its own. Changes that can be made and tested separately go in separate phases. Changes that can't be separated stay together, and the phase states why in `bundled_because`.
+8. Each phase after P1 introduces **one change** that can be verified and reverted on its own. Changes that can be made and tested separately go in separate phases. Changes that can't be separated stay together, and the phase states why in `bundled_because`. P1's tests count as one change.
 
 ## Inline notes
 

@@ -73,8 +73,10 @@ def print_plan_checks(exp_rules, pairs, scope, plan):
 
     p1_verify = (p1 or {}).get("verify_with") or []
     p1_writes = (p1 or {}).get("writes_tests") or []
-    p1_ok = (bool(p1_verify) and all(kind(t) == "equivalence" for t in p1_verify)
-             and any(kind(t) == "equivalence" for t in p1_writes))
+    def from_p1(t):
+        return t in p1_writes or (tests.get(t) or {}).get("status") == "existing"
+    p1_ok = (bool(p1_verify)
+             and all(kind(t) == "equivalence" and from_p1(t) for t in p1_verify))
     print(f"plan: p1 equivalence {yes(p1_ok)}")
 
     tested = {r for t in tests.values() for r in t.get("rules") or []}

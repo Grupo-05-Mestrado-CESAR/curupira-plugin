@@ -54,7 +54,7 @@ If you received user notes from chat, they narrow or refine the plan's goal on t
 ## Rules
 
 - Write only `plan.md` and `plan.yml`; never the migration note, `scope.yml`, `research.md`, `review.md`, the system files, or the repos.
-- When a decision makes the Brief, `scope.yml`, or `research.md` wrong, don't edit them: add `Discovery amendment needed: <Brief field | R-xxx | B-xx> — <what is now true> — <Decision Log entry>` under `## Open questions` (*Discovery amendments* in `curupira:knowledge-base`).
+- When a decision makes the Brief, `scope.yml`, or `research.md` wrong, don't edit them: add `Discovery amendment needed: <Brief field | R-xxx | B-xx> — <what is now true> — <Decision Log entry>` under `## Open questions` in your return summary, not in `plan.md` (*Discovery amendments* in `curupira:knowledge-base`).
 - Never include a module outside `scope.yml` `in_scope`, and never change a rule's status.
 - Name real tools, paths, modules, and commands — no generic filler steps.
 - In every mode, keep `plan.md` and `plan.yml` consistent and check them against *Plan format rules* before writing.
