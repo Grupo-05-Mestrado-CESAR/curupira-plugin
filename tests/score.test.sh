@@ -45,8 +45,13 @@ expect "baseline: status=ran passed=3 (expected 4 or 3)"
 cat > "$tmp/plan.json" <<'EOF'
 {"tests": [{"id": "T-001", "kind": "equivalence", "rules": ["R-001"]},
            {"id": "T-002", "kind": "new-behavior", "rules": ["R-002"]}],
- "phases": [{"id": "P1", "modules": ["alpha"], "writes_tests": ["T-001"]},
+ "phases": [{"id": "P1", "modules": ["alpha"], "writes_tests": ["T-001", "T-002"], "verify_with": ["T-001"]},
             {"id": "P2", "modules": ["alpha", "zeta"], "verify_with": ["T-001"]}]}
+EOF
+cat > "$tmp/plan-nb-in-green.json" <<'EOF'
+{"tests": [{"id": "T-001", "kind": "equivalence", "rules": ["R-001"]},
+           {"id": "T-002", "kind": "new-behavior", "rules": ["R-002"]}],
+ "phases": [{"id": "P1", "modules": ["alpha"], "writes_tests": ["T-001", "T-002"], "verify_with": ["T-001", "T-002"]}]}
 EOF
 cat > "$tmp/plan-bad.json" <<'EOF'
 {"tests": [{"id": "T-002", "kind": "new-behavior", "rules": ["R-002"]}],
@@ -71,6 +76,9 @@ out=$(python3 "$HERE/score.py" "$tmp/expected.json" "$tmp/modules.json" "$tmp/sc
 expect "plan: p1 equivalence no"
 expect "plan: rule coverage 0.00 (0/2) missing: R1, R2"
 expect "plan: out-of-scope modules: -"
+
+out=$(python3 "$HERE/score.py" "$tmp/expected.json" "$tmp/modules.json" "$tmp/scope.json" "$tmp/plan-nb-in-green.json" 2>&1)
+expect "plan: p1 equivalence no"
 
 [[ $fail -eq 0 ]] && echo "OK: score.py"
 exit $fail

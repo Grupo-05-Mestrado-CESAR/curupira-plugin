@@ -68,8 +68,13 @@ def print_plan_checks(exp_rules, pairs, scope, plan):
     tests = {t.get("id"): t for t in plan.get("tests") or []}
     phases = plan.get("phases") or []
     p1 = next((p for p in phases if p.get("id") == "P1"), None)
-    p1_tests = (p1 or {}).get("writes_tests") or []
-    p1_ok = bool(p1_tests) and all((tests.get(t) or {}).get("kind") == "equivalence" for t in p1_tests)
+    def kind(test_id):
+        return (tests.get(test_id) or {}).get("kind")
+
+    p1_verify = (p1 or {}).get("verify_with") or []
+    p1_writes = (p1 or {}).get("writes_tests") or []
+    p1_ok = (bool(p1_verify) and all(kind(t) == "equivalence" for t in p1_verify)
+             and any(kind(t) == "equivalence" for t in p1_writes))
     print(f"plan: p1 equivalence {yes(p1_ok)}")
 
     tested = {r for t in tests.values() for r in t.get("rules") or []}
