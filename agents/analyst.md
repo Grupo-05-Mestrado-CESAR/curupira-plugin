@@ -61,4 +61,5 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
 - Every rule, boundary, and touch point has evidence in the code.
 - The only command that executes the system's code is `test_command`, or a narrowed form of it that selects tests.
 - Never revert a rule status the user set (`confirmed`, `obsolete`, `intentional-change`), in any mode.
+- Never renumber rules (R-xxx) or boundaries (B-xx); later artifacts reference them.
 - Never read `forbidden_paths` or secret files; never write secret values.

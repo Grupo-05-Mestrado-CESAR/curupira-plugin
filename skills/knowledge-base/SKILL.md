@@ -145,6 +145,15 @@ Who may edit which part is defined in `curupira:conventions`.
 | Restrições | yes | compatibility, what can't stop, deadlines; `Nenhuma` when the user confirms there are none |
 | Mudanças intencionais | must be asked | behaviors that must change, excluded from equivalence; `Nenhuma` when the user confirms there are none |
 
+### Discovery amendments
+
+When a later decision (Decision Log) makes the approved discovery wrong, the discovery is corrected at the source:
+
+- Agents signal it under `## Open questions`, one line per item: `Discovery amendment needed: <Brief field | R-xxx | B-xx> — <what is now true> — <Decision Log entry>`.
+- The orchestrator rewrites the affected Brief field with what is now true and appends ` — emendado em [mm/dd], ver Decision Log` to the amended item; the analyst updates `scope.yml` and `research.md` through `incorporate-notes`.
+- Rule (R-xxx) and boundary (B-xx) ids are never renumbered; later artifacts reference them.
+- The Status Log records `- [mm/dd]: discovery amended`.
+
 ### Status Log
 
 `- [mm/dd]: <one line>`, newest on top, date via `date +"%m/%d"`. Prepend only — never reorder or delete entries.
@@ -277,6 +286,10 @@ tags:
 migration: <Name>
 strategy: in-place | incremental
 strategy_rationale: "<one line>"
+test_commands:                           # how to run the equivalence suite once P1 exists
+  - repo: <repo name>
+    command: "<exact command, run from the repo's path>"
+    requires: ["<service or env var the suite needs, e.g. DATABASE_URL to a local *_test database>"]
 tests:                                   # equivalence and new-behavior tests
   - id: T-001
     kind: equivalence | new-behavior
@@ -294,19 +307,21 @@ phases:
     verify_with: [T-001]                 # tests that must pass when the phase ends
     depends_on: []                       # phase ids
     manual: ["<exact command handed to the user>"]
+    bundled_because: "<why these changes can't be separated>"   # only when the phase bundles changes (rule 8)
 ```
 
 `strategy`: `in-place` updates the code itself (language, dependencies, deprecated APIs, configuration) on one branch; `incremental` replaces one part at a time behind a boundary B-xx, with old and new coexisting while each phase swaps a piece. A rewrite or translation of the legacy is out of scope for planning.
 
 ### Plan format rules
 
-1. **P1 is always the equivalence phase:** it writes (or reuses) the `equivalence` tests and runs them green **against the legacy code**. P1 doesn't change production code. An existing test that fails on the legacy (`baseline.failed`) and covers an in-scope rule is not an oracle: P1 fixes or replaces it so it asserts the legacy's real behavior — unless the user marked that rule `intentional-change`.
+1. **P1 is always the equivalence phase:** it writes every `equivalence` test (or reuses existing ones) and runs them green **against the legacy code**; its `verify_with` contains only `equivalence` tests. P1 doesn't change production code. P1 **may** also write `new-behavior` tests, as long as they stay out of its `verify_with`; when it does, it should show they fail on the legacy for the expected reason. An existing test that fails on the legacy (`baseline.failed`) and covers an in-scope rule is not an oracle: P1 fixes or replaces it so it asserts the legacy's real behavior — unless the user marked that rule `intentional-change`, in which case it becomes or seeds that rule's `new-behavior` test.
 2. Every `inferred` or `confirmed` rule in `scope.yml` has at least one test with `kind: equivalence`.
 3. Every `intentional-change` rule has at least one test with `kind: new-behavior`, written before the phase that changes the behavior; it runs only on the new code.
 4. `obsolete` rules appear in neither `tests` nor `phases`.
 5. Every phase after P1 that changes code has `verify_with` containing the `equivalence` tests of all `rules` of that phase (except `intentional-change` rules, verified by their `new-behavior` tests).
 6. `phases[].modules` contains only ids from `scope.yml` `in_scope`.
 7. `depends_on` respects the module dependencies in `modules.yml`: a module isn't changed before one it depends on when that would break the tests.
+8. Each phase introduces **one change** that can be verified and reverted on its own. Changes that can be made and tested separately go in separate phases. Changes that can't be separated stay together, and the phase states why in `bundled_because`.
 
 ## Inline notes
 

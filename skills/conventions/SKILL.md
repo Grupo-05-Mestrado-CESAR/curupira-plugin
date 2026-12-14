@@ -50,7 +50,7 @@ Never assume repo paths, commands, module ids, or environments — take them fro
 |---|---|
 | `System.md`, `system.yml` | `new-system` |
 | `modules.yml`, `Architecture.md` | `cartographer` |
-| Migration note: frontmatter, Migration Information, Brief, Status Log, Decision Log, Follow-up migrations, Related | `discover` and `plan` (the orchestrators, in the main session) — never subagents; `plan` never edits the Brief |
+| Migration note: frontmatter, Migration Information, Brief, Status Log, Decision Log, Follow-up migrations, Related | `discover` and `plan` (the orchestrators, in the main session) — never subagents; `plan` never edits the Brief, except to apply a discovery amendment (*Discovery amendments* in `curupira:knowledge-base`) |
 | `scope.yml`, `research.md` | `analyst` |
 | `review.md` | `critic` |
 | `plan.md`, `plan.yml` | `planner` |
