@@ -15,3 +15,5 @@ agent critic
 command discover
 skill list-systems
 script check-version-bump.sh
+agent planner
+command plan

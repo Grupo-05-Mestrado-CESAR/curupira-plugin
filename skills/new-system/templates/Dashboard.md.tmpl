@@ -19,15 +19,24 @@ SORT file.folder ASC
 ```dataview
 TABLE system, status, created
 FROM #type/migration
-WHERE status != "discovered" AND !contains(file.folder, "/Archive/") AND !contains(file.folder, "_Removed/")
+WHERE status != "discovered" AND status != "planned" AND !contains(file.folder, "/Archive/") AND !contains(file.folder, "_Removed/")
 SORT system ASC, created DESC
 ```
 
-## Discovered migrations
+## Discovered — ready to plan
 
 ```dataview
 TABLE system, created
 FROM #type/migration
 WHERE status = "discovered" AND !contains(file.folder, "_Removed/")
+SORT system ASC, created DESC
+```
+
+## Planned — ready to execute
+
+```dataview
+TABLE system, created
+FROM #type/migration
+WHERE status = "planned" AND !contains(file.folder, "_Removed/")
 SORT system ASC, created DESC
 ```

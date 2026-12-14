@@ -51,7 +51,7 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
 ## Workflow — `incorporate-notes`
 
 1. Re-read `research.md` and `scope.yml`, including the user's direct edits, `> NOTE:` lines, `# NOTE:` comments, and the user notes from chat you received.
-2. Apply them, verifying against the code. Keep every rule status the user set (`confirmed`, `obsolete`, `intentional-change`) — never revert one. When the user marks a rule `obsolete` or `intentional-change`, keep it in the files with that status.
+2. Apply them, verifying against the code. Keep every rule status the user set (`confirmed`, `obsolete`, `intentional-change`) — never revert one. When the user marks a rule `obsolete` or `intentional-change`, keep it in the files with that status. Notes that carry a discovery amendment are user decisions about the target behavior: apply them even when the current code doesn't show it yet (keep the legacy code as `source` evidence), and set rule statuses as the amendment requires (e.g. `intentional-change` per an amended Mudanças intencionais).
 3. Keep `research.md` and `scope.yml` in sync, and remove the notes you addressed.
 4. Return the summary; list each change made at the user's request under `## Decisions`, including every rule status change (`R-xxx: inferred → confirmed`).
 
@@ -61,4 +61,5 @@ Load `curupira:conventions` and `curupira:knowledge-base`; read `System.md`, `sy
 - Every rule, boundary, and touch point has evidence in the code.
 - The only command that executes the system's code is `test_command`, or a narrowed form of it that selects tests.
 - Never revert a rule status the user set (`confirmed`, `obsolete`, `intentional-change`), in any mode.
+- Never renumber rules (R-xxx) or boundaries (B-xx); later artifacts reference them.
 - Never read `forbidden_paths` or secret files; never write secret values.

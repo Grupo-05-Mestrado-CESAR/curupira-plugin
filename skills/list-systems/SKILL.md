@@ -12,7 +12,7 @@ Print an overview of all curupira systems. **Read-only** — change nothing.
 
 - **Systems:** `ls "$CURUPIRA_VAULT"/*/system.yml` → read each `system.yml` (`name`, `title`, `summary`, `repos`).
 - **Map:** read `modules.yml` → module count and `mapped_at`. For each repo, compare `git -C <path> rev-parse HEAD` with `mapped_at.commits`; any difference means the map is **stale**.
-- **Migrations:** for each system, read the frontmatter `status` of `$CURUPIRA_VAULT/<name>/Migrations/*/<folder's migration name>.md`, e.g. `grep -H -m1 '^status:' "$CURUPIRA_VAULT/<name>/Migrations/"*/*.md` (only the central note has `status:`). Count by status: `scoping`, `researching`, `in-review`, `discovered`.
+- **Migrations:** for each system, read the frontmatter `status` of `$CURUPIRA_VAULT/<name>/Migrations/*/<folder's migration name>.md`, e.g. `grep -H -m1 '^status:' "$CURUPIRA_VAULT/<name>/Migrations/"*/*.md` (only the central note has `status:`). Count by status: `scoping`, `researching`, `in-review`, `discovered`, `planning`, `planned`.
 - **Drift checks:**
   - Folders in `$CURUPIRA_VAULT/` (other than `Shared` and `_Removed`) with no `system.yml` → "vault folder without a system".
   - `system.yml` without `System.md` → "missing System.md".
@@ -25,7 +25,7 @@ Print an overview of all curupira systems. **Read-only** — change nothing.
 
 | System | Summary | Repos | Modules | Map | Migrations |
 |---|---|---|---|---|---|
-| <title> (`<name>`) | <summary> | <repo names> | <n> | <date> (stale) | <n scoping, n researching, n in-review, n discovered> |
+| <title> (`<name>`) | <summary> | <repo names> | <n> | <date> (stale) | <n scoping, n researching, n in-review, n discovered, n planning, n planned> |
 
 ### Migrations in progress
 **<title>**
