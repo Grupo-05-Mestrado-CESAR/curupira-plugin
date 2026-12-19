@@ -17,3 +17,4 @@ skill list-systems
 script check-version-bump.sh
 agent planner
 command plan
+script generate-dashboard.sh
