@@ -23,7 +23,9 @@ $CURUPIRA_VAULT/
     │   ├── <Name>.md                     # central migration note — source of truth for migration state
     │   ├── scope.yml                     # structured scope — analyst
     │   ├── research.md                   # findings in prose — analyst
-    │   └── review.md                     # independent reviews, one section per round — critic
+    │   ├── review.md                     # discovery reviews, one section per round — critic
+    │   ├── plan.md                       # implementation plan in prose — planner
+    │   └── plan.yml                      # structured plan: phases, tests, traceability — planner
     ├── Archive/<year>/                   # reserved for finished migrations
     └── Notes/                            # how-tos, runbooks, references for this system
 ```
@@ -108,7 +110,7 @@ type: migration
 system: <system>
 modules: []               # in-scope module ids
 tech: []
-status: scoping           # scoping → researching → in-review → discovered
+status: scoping           # scoping → researching → in-review → discovered → planning → planned
 created: yyyy-mm-dd
 tags:
   - type/migration
@@ -142,6 +144,16 @@ Who may edit which part is defined in `curupira:conventions`.
 | Critério de sucesso | yes | verifiable criteria; always includes: in-scope behavior equivalent to the legacy one, except intentional changes, verified by equivalence tests |
 | Restrições | yes | compatibility, what can't stop, deadlines; `Nenhuma` when the user confirms there are none |
 | Mudanças intencionais | must be asked | behaviors that must change, excluded from equivalence; `Nenhuma` when the user confirms there are none |
+
+### Discovery amendments
+
+When a later decision (Decision Log) makes the approved discovery wrong, the discovery is corrected at the source:
+
+- Agents signal it under `## Open questions`, one line per item: `Discovery amendment needed: <Brief field | R-xxx | B-xx> — <what is now true> — <Decision Log entry>`.
+- The orchestrator rewrites the affected Brief field with what is now true and appends ` — emendado em [mm/dd], ver Decision Log` to the amended item; the analyst updates `scope.yml` and `research.md` through `incorporate-notes`.
+- An amendment is applied without asking only when the cited entry is a user decision already in the Decision Log; when it comes from an agent's own choice, the user confirms it first, and a declined amendment is logged as a decision and not applied.
+- Rule (R-xxx) and boundary (B-xx) ids are never renumbered; later artifacts reference them.
+- The Status Log records `- [mm/dd]: discovery amended`.
 
 ### Status Log
 
@@ -242,6 +254,76 @@ APPROVE | APPROVE-WITH-NITS | REQUEST-CHANGES — <one-line rationale>
 
 Number findings continuously within a round across severities (Critical 1, High 2, …), so `Round <m> #<k>` is unambiguous. An empty severity reads `No issues found.` `Previous findings` appears from round 2 on.
 
+In the critic's `plan` mode the same round format is returned to the orchestrator in chat and is not written to any file; `review.md` holds discovery reviews only.
+
+## `plan.md`
+
+Created by `/curupira:plan` (empty) and written by the planner.
+
+```markdown
+---
+type: plan
+system: <system>
+migration: <Name>
+strategy: in-place | incremental
+tags:
+  - type/plan
+  - system/<system>
+---
+# Plan: <Name>
+
+## Approach               strategy chosen, why, the alternative discarded and why
+## Prerequisites          open assumptions/questions from research.md to resolve before or during P1
+## Equivalence strategy   harness, seeded data, how to compare (sets when order is undefined), boundaries B-xx used
+## Phases                 one `### P<n>: <name>` per phase: goal, concrete steps (real paths, modules, commands), rules touched
+## Risks & Rollback       what can break per phase, and how to revert
+## Validation             each Critério de sucesso of the Brief → the phase/test that proves it
+## Open Questions
+```
+
+## `plan.yml`
+
+```yaml
+migration: <Name>
+strategy: in-place | incremental
+strategy_rationale: "<one line>"
+test_commands:                           # how to run the equivalence suite once P1 exists
+  - repo: <repo name>
+    command: "<exact command, run from the repo's path>"
+    requires: ["<service or env var the suite needs, e.g. DATABASE_URL to a local *_test database>"]
+tests:                                   # equivalence and new-behavior tests
+  - id: T-001
+    kind: equivalence | new-behavior
+    rules: [R-001]                       # rules the test asserts
+    boundary: B-03                       # boundary it observes
+    location: "<repo>:<path>"            # where the test lives (or will live)
+    status: existing | to-write
+phases:
+  - id: P1
+    name: "Equivalence tests on legacy"
+    goal: "<one line>"
+    modules: [<module id from in_scope>]
+    rules: [R-001]                       # rules whose behavior the phase may affect
+    writes_tests: [T-001]                # tests created in this phase
+    verify_with: [T-001]                 # tests that must pass when the phase ends
+    depends_on: []                       # phase ids
+    manual: ["<exact command handed to the user>"]
+    bundled_because: "<why these changes can't be separated>"   # only when the phase bundles changes (rule 8)
+```
+
+`strategy`: `in-place` updates the code itself (language, dependencies, deprecated APIs, configuration) on one branch; `incremental` replaces one part at a time behind a boundary B-xx, with old and new coexisting while each phase swaps a piece. A rewrite or translation of the legacy is out of scope for planning.
+
+### Plan format rules
+
+1. **P1 is always the equivalence phase:** it writes every `equivalence` test (or reuses existing ones) and runs them green **against the legacy code**; its `verify_with` contains only `equivalence` tests. P1 doesn't change production code. P1 **may** also write `new-behavior` tests, as long as they stay out of its `verify_with`; when it does, it should show they fail on the legacy for the expected reason. An existing test that fails on the legacy (`baseline.failed`) and covers an in-scope rule is not an oracle: P1 fixes or replaces it so it asserts the legacy's real behavior — unless the user marked that rule `intentional-change`, in which case it becomes or seeds that rule's `new-behavior` test.
+2. Every `inferred` or `confirmed` rule in `scope.yml` has at least one test with `kind: equivalence`.
+3. Every `intentional-change` rule has at least one test with `kind: new-behavior`, written before the phase that changes the behavior; it runs only on the new code.
+4. `obsolete` rules appear in neither `tests` nor `phases`.
+5. Every phase after P1 that changes code has `verify_with` containing the `equivalence` tests of all `rules` of that phase (except `intentional-change` rules, verified by their `new-behavior` tests).
+6. `phases[].modules` contains only ids from `scope.yml` `in_scope`.
+7. `depends_on` respects the module dependencies in `modules.yml`: a module isn't changed before one it depends on when that would break the tests.
+8. Each phase after P1 introduces **one change** that can be verified and reverted on its own. Changes that can be made and tested separately go in separate phases. Changes that can't be separated stay together, and the phase states why in `bundled_because`. P1's tests count as one change.
+
 ## Inline notes
 
 Users leave notes for agents as `> NOTE: <text>` lines in Markdown files and `# NOTE: <text>` comments in YAML files. The agent that owns the file incorporates them and removes the ones it addressed.
@@ -253,7 +335,7 @@ Never invent ad-hoc tags.
 | Tag | Meaning |
 |---|---|
 | `system/<name>` | owning system — on every note |
-| `type/system`, `type/architecture`, `type/migration`, `type/research`, `type/review` | workflow notes |
+| `type/system`, `type/architecture`, `type/migration`, `type/research`, `type/review`, `type/plan` | workflow notes |
 | `type/howto`, `type/reference`, `type/explanation`, `type/tutorial` | content notes under `Notes/` and `Shared/` |
 | `module/<id>` | module touched — ids from `modules.yml` |
 | `tech/<x>` | technology — vocabulary from `system.yml` `tags.tech` |

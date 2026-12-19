@@ -1,6 +1,6 @@
 # End-to-end evaluation — legacy-sample
 
-Runs the whole discovery pipeline against `tests/fixtures/legacy-sample/` and scores the result against `tests/fixtures/legacy-sample.expected.yml`. The scripted answers below keep runs comparable.
+Runs the discovery and planning pipelines against `tests/fixtures/legacy-sample/` and scores the result against `tests/fixtures/legacy-sample.expected.yml`. The scripted answers below keep runs comparable.
 
 ## Setup
 
@@ -10,7 +10,7 @@ export CURUPIRA_VAULT="$(mktemp -d)/Curupira" && mkdir -p "$CURUPIRA_VAULT"
 
 Start Claude Code with that variable set and the plugin installed from this clone. Use a permission mode that prompts (not bypass), so the baseline run asks for approval.
 
-The fixture lives inside this repo, so `mapped_at` records this repo's HEAD; committing between runs makes `discover` report a stale map — choose "continue".
+The fixture lives inside this repo, so `mapped_at` records this repo's HEAD; committing between runs makes `discover` and `plan` report a stale map — choose "continue".
 
 ## 1. `/curupira:new-system legacy-sample`
 
@@ -63,3 +63,32 @@ tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$CURUPIRA_VAULT/legacy-sample/Mi
 ```
 
 Reference targets: modules 4/4, `reports` unused, `http` external found, rules recall ≥ 0.75 (R7, the tax-service fallback, is the hardest), coverage flags all correct, baseline matches. The ground truth is not exhaustive, so treat precision as a lower bound. Record the output with the date and plugin version to compare runs.
+
+## 4. `/curupira:plan Modernize Billing Engine`
+
+Run it after section 2 ends `discovered`.
+
+| Step | Answer |
+|---|---|
+| Strategy proposed by the planner | accept it (expected: `in-place`) |
+| Critic findings | read them; no answer needed |
+| Your review | no notes — approve |
+
+**Check:**
+- The Decision Log has an entry for the strategy and one for the plan approval.
+- `plan.yml` P1's `verify_with` has only `equivalence` tests, run against the legacy (P1 may also write `new-behavior` tests outside it).
+- `plan.yml` has `test_commands` with a command for the fixture repo.
+- Any phase that bundles several changes has `bundled_because`.
+- The failing `test_late_fee_first_period` is fixed or replaced in P1 (it asserts 1% where the legacy charges 2%), not kept as an oracle.
+- R7 (tax-service fallback), uncovered today, has an `equivalence` test.
+- No phase lists `customers`, `export`, or `reports`.
+- The migration ends `planned`.
+
+## 5. Score the plan
+
+```bash
+M=$(ls -d "$CURUPIRA_VAULT/legacy-sample/Migrations/"*" - Modernize Billing Engine")
+tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$M" "$M/plan.yml"
+```
+
+Reference targets for the plan lines: `p1 equivalence yes`, `rule coverage` equal to the discovery recall from section 3 (unmatched rules count as missing), `out-of-scope modules: -`.

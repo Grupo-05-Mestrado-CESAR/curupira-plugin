@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Score a curupira discovery run against the fixture's ground truth.
 
-Usage: score.py <expected.json> <modules.json> <scope.json>
+Usage: score.py <expected.json> <modules.json> <scope.json> [plan.json]
+With plan.json, three plan checks are printed at the end.
 The JSON files come from the YAML ones via `yq -o=json` (see tests/score.sh).
 A cited rule source matches a ground-truth rule when its path ends with the
 rule's file and its line falls inside one of the rule's ranges.
@@ -63,7 +64,34 @@ def yes(flag):
     return "yes" if flag else "no"
 
 
-def main(expected_path, modules_path, scope_path):
+def print_plan_checks(exp_rules, pairs, scope, plan):
+    tests = {t.get("id"): t for t in plan.get("tests") or []}
+    phases = plan.get("phases") or []
+    p1 = next((p for p in phases if p.get("id") == "P1"), None)
+    def kind(test_id):
+        return (tests.get(test_id) or {}).get("kind")
+
+    p1_verify = (p1 or {}).get("verify_with") or []
+    p1_writes = (p1 or {}).get("writes_tests") or []
+    def from_p1(t):
+        return t in p1_writes or (tests.get(t) or {}).get("status") == "existing"
+    p1_ok = (bool(p1_verify)
+             and all(kind(t) == "equivalence" and from_p1(t) for t in p1_verify))
+    print(f"plan: p1 equivalence {yes(p1_ok)}")
+
+    tested = {r for t in tests.values() for r in t.get("rules") or []}
+    actual_id = {e["id"]: a.get("id") for e, a in pairs}
+    covered = [r["id"] for r in exp_rules if actual_id.get(r["id"]) in tested]
+    missing = [r["id"] for r in exp_rules if r["id"] not in covered]
+    n, total = len(covered), len(exp_rules)
+    print(f"plan: rule coverage {(n / total if total else 0.0):.2f} ({n}/{total}) missing: {', '.join(missing) or '-'}")
+
+    in_scope = set(scope.get("in_scope") or [])
+    outside = sorted({m for p in phases for m in p.get("modules") or [] if m not in in_scope})
+    print(f"plan: out-of-scope modules: {', '.join(outside) or '-'}")
+
+
+def main(expected_path, modules_path, scope_path, plan_path=None):
     expected = load(expected_path)
     actual_modules = load(modules_path).get("modules") or []
     scope = load(scope_path)
@@ -114,8 +142,11 @@ def main(expected_path, modules_path, scope_path):
     for name in exp_base["failed"]:
         print(f"baseline failed includes {name}: {yes(any(name in f for f in failed))}")
 
+    if plan_path:
+        print_plan_checks(exp_rules, pairs, scope, load(plan_path))
+
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     main(*sys.argv[1:])
