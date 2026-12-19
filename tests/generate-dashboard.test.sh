@@ -40,15 +40,24 @@ bash "$SCRIPT" "$DIR" >/dev/null; rc=$?
 ok "exits 0" test "$rc" -eq 0
 ok "Status.md exists" test -f "$DIR/Status.md"
 ok "Questionnaire.md exists" test -f "$DIR/Questionnaire.md"
-ok "mermaid block" has '```mermaid'
-ok "P1 done" grep -qE 'class [^ ]*P1[^ ]* done' "$DIR/Status.md"
-ok "P2 todo" grep -qE 'class [^ ]*P2[^ ]* todo' "$DIR/Status.md"
-ok "P1 --> P2 edge" has 'P1 --> P2'
-ok "quote escaped" has 'P1: Say #quot;hi#quot;'
-ok "plan done" grep -q 'class .*plan.* done' "$DIR/Status.md"
-for m in billing_core shared_db end; do ok "node m_$m" has "m_$m[\""; done
-ok "arch edge" has 'm_billing_core --> m_shared_db'
-ok "inscope only billing-core" has 'class m_billing_core inscope'
+ok "dataviewjs block" has '```dataviewjs'
+# Extract the embedded JSON (line "const D = {...};") and the JS body
+D_JSON="$(sed -n 's/^const D = \(.*\);$/\1/p' "$DIR/Status.md")"
+dq() { printf '%s' "$D_JSON" | yq -p=json "$1"; }
+ok "data parses" test -n "$(dq .migration)"
+ok "done P1" test "$(dq '.done | join(",")')" = "P1"
+ok "phase name with quotes" test "$(dq '.phases[0].name')" = 'Say "hi"'
+ok "P2 deps P1" test "$(dq '.phases[1].deps | join(",")')" = "P1"
+ok "three modules" test "$(dq '.modules | length')" -eq 3
+ok "module end" test "$(dq '.modules[2].id')" = "end"
+ok "module deps" test "$(dq '.modules[0].deps | join(",")')" = "shared-db"
+ok "inscope" test "$(dq '.inScope | join(",")')" = "billing-core"
+ok "hasArch true" test "$(dq .hasArch)" = "true"
+ok "lib copied" cmp -s "$ROOT/scripts/dashboard/vendor/echarts.min.js" "$VAULT/.curupira/lib/echarts.min.js"
+if command -v node >/dev/null; then
+  { echo '(async () => {'; sed -n '/^```dataviewjs$/,/^```$/p' "$DIR/Status.md" | sed '1d;$d'; echo '})'; } > "$VAULT/js.js"
+  ok "js syntax" node --check "$VAULT/js.js"
+fi
 for h in "(required)"; do ok "required headings" grep -q "$h" "$DIR/Questionnaire.md"; done
 ok "must-not-stop heading" grep -q '^## What must not stop.*(required)' "$DIR/Questionnaire.md"
 ok "note untouched" grep -qx 'status: planned' "$NOTE"
@@ -58,17 +67,19 @@ cp "$DIR/Questionnaire.md" "$VAULT/q.bak"
 printf 'junk' > "$DIR/Status.md"
 bash "$SCRIPT" "$DIR" >/dev/null
 ok "questionnaire kept" cmp -s "$DIR/Questionnaire.md" "$VAULT/q.bak"
-ok "status refreshed" has 'flowchart LR'
+ok "status refreshed" has '```dataviewjs'
 
 rm "$VAULT/billing-app/modules.yml"
 bash "$SCRIPT" "$DIR" >/dev/null; rc=$?
 ok "no modules.yml ok" test "$rc" -eq 0
-ok "no architecture line" has 'No architecture map yet'
+D_JSON="$(sed -n 's/^const D = \(.*\);$/\1/p' "$DIR/Status.md")"
+ok "hasArch false" test "$(dq .hasArch)" = "false"
 
 rm "$DIR/plan.yml" "$DIR/progress.yml"
 bash "$SCRIPT" "$DIR" >/dev/null; rc=$?
 ok "no plan.yml ok" test "$rc" -eq 0
-ok "no plan node" has 'No plan yet'
+D_JSON="$(sed -n 's/^const D = \(.*\);$/\1/p' "$DIR/Status.md")"
+ok "no phases" test "$(dq '.phases | length')" -eq 0
 
 expect_fail "bad folder fails" bash "$SCRIPT" "$VAULT/nope"
 expect_fail "missing arg fails" bash "$SCRIPT"
