@@ -19,7 +19,6 @@ $CURUPIRA_VAULT/
     ├── system.yml                        # exact config — new-system
     ├── modules.yml                       # module catalog — cartographer
     ├── Architecture.md                   # diagrams + dependency tables — cartographer
-    ├── .graphify/<repo>/                 # optional code graph (machine cache, safe to delete; holds absolute paths and code identifiers) — cartographer
     ├── Migrations/yyyymm - <Name>/       # active migrations
     │   ├── <Name>.md                     # central migration note — source of truth for migration state
     │   ├── scope.yml                     # structured scope — analyst
