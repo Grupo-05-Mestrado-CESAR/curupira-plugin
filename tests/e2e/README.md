@@ -102,29 +102,3 @@ tests/score.sh "$CURUPIRA_VAULT/legacy-sample" "$M" "$M/plan.yml"
 ```
 
 Reference targets for the plan lines: `p1 equivalence yes`, `rule coverage` equal to the discovery recall from section 3 (unmatched rules count as missing), `out-of-scope modules: -`.
-
-## graphify A/B
-
-Measures whether the optional graphify step changes the map or its cost. Arm A leaves `CURUPIRA_GRAPHIFY` unset; arm B sets it to the absolute path of the `graphify` binary. Run N=3 per arm, alternating A and B, with the same model.
-
-1. Run section 1 once and keep the resulting `$CURUPIRA_VAULT/legacy-sample` as a template.
-2. For each run, copy the template into a fresh vault (no `modules.yml`, `Architecture.md` or `.graphify/`), export `CURUPIRA_VAULT` (and `CURUPIRA_GRAPHIFY` for arm B), and run only the cartographer from an empty directory:
-
-   ```bash
-   claude -p "Spawn the curupira:cartographer agent for system legacy-sample, mode map. Wait for it and print its summary verbatim." \
-     --plugin-dir <repo> --model sonnet --output-format stream-json --verbose \
-     --add-dir "$CURUPIRA_VAULT" <repo>/tests/fixtures/legacy-sample \
-     --allowedTools Agent Read Grep Glob "Write(/$CURUPIRA_VAULT/**)" "Edit(/$CURUPIRA_VAULT/**)" \
-       "Bash(git -C:*)" "Bash(date:*)" "Bash(printenv CURUPIRA_GRAPHIFY CURUPIRA_VAULT)" "Bash(test -x:*)" "Bash(ls:*)" \
-     < /dev/null > run.jsonl
-   ```
-
-   Arm B also allows the graphify command forms from `skills/conventions` (`--version`, `extract`, `importers`), and nothing else.
-
-3. Record per run:
-   - the map-only score (section 1);
-   - tokens and cost, summed over `modelUsage` in the `result` line (`usage` leaves out the subagent);
-   - tool calls (`tool_use` blocks), `permission_denials`, and wall time;
-   - the `graphify:` line of the summary;
-   - `git status --porcelain --ignored -- tests/fixtures/legacy-sample`, which must be empty.
-4. Report median and min/max per arm in the PR or ticket. Do not commit result files.
