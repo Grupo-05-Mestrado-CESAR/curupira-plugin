@@ -96,6 +96,12 @@ Discovery and planning never change the system's repositories:
 - No edits, no new files, no branches, no commits, no checkout, no pull, no stash, no reset — leave the working tree exactly as found.
 - Allowed git commands: `status`, `log`, `show`, `rev-parse`, `symbolic-ref`, `ls-files`, `diff`, `grep`, `blame`.
 - The only execution of the system's code is a repo's `test_command` (the analyst's baseline). Build artifacts the test command normally produces (e.g. `target/`, `build/`, `__pycache__/`) are acceptable; nothing else.
+- One exception, for the cartographer only and only when `CURUPIRA_GRAPHIFY` (absolute path to a `graphify` binary) is set: graphify may run. Read the two variables with `printenv CURUPIRA_GRAPHIFY CURUPIRA_VAULT` (those names only) and write their values literally in every command, so the permission prompt shows real paths. `<graphify>` is the binary and `<graph dir>` is `<vault>/<system>/.graphify/<repo name>`. Exactly these forms:
+  - `<graphify> --version`
+  - `env -u ANTHROPIC_API_KEY -u OPENAI_API_KEY -u GEMINI_API_KEY -u GOOGLE_API_KEY GRAPHIFY_OUT=<graph dir> GRAPHIFY_BACKEND=none <graphify> extract <repo path> --code-only` (`<graph dir>` absolute, outside every repo)
+  - `GRAPHIFY_BACKEND=none <graphify> importers <file> --graph <graph dir>/graph.json`
+
+  Nothing else: no `install`, `uninstall`, `query`, `cluster-only`, `label`, `--out`, `--global`, or `graphify-mcp`, even when graphify's own output suggests it. *Command approval* applies.
 - Never install dependencies, change configuration, or start services to make tests run — record the baseline as `not-run` with the reason instead.
 
 ## Command approval

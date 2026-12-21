@@ -121,6 +121,18 @@ For development you can also load the plugin from a local folder for one session
 
 Prerequisites: Obsidian + Dataview (optional — the notes are plain Markdown).
 
+### Optional: graphify (experimental)
+
+The cartographer can use [graphify](https://pypi.org/project/graphifyy/) to propose dependency and test-file candidates, which it then checks in the code. Install it in its own virtualenv, outside this plugin and the analyzed repos (don't run `graphify install`), and point `CURUPIRA_GRAPHIFY` at the binary:
+
+```bash
+python3 -m venv ~/.local/share/curupira/graphify-venv
+~/.local/share/curupira/graphify-venv/bin/pip install graphifyy==0.9.132
+export CURUPIRA_GRAPHIFY="$HOME/.local/share/curupira/graphify-venv/bin/graphify"
+```
+
+Only local AST extraction runs (no LLM backend). The graph is written to `$CURUPIRA_VAULT/<system>/.graphify/<repo>/`. Unset the variable to map with `grep` alone.
+
 ## Usage
 
 | Command | Purpose |
