@@ -94,5 +94,39 @@ expect "plan: p1 equivalence yes"
 out=$(python3 "$HERE/score.py" "$tmp/expected.json" "$tmp/modules.json" "$tmp/scope.json" "$tmp/plan-unwritten.json" 2>&1)
 expect "plan: p1 equivalence no"
 
+# map-only mode, depends_on and tests
+cat > "$tmp/expected-map.json" <<'EOF'
+{"modules": [{"id": "a", "path": "a/", "depends_on": [], "tests": ["tests/test_a.py"]},
+             {"id": "b", "path": "b/", "depends_on": [], "tests": []}],
+ "rules": [], "migration": {"in_scope": [], "baseline": {"passed": 0, "failed": []}}}
+EOF
+cat > "$tmp/modules-good.json" <<'EOF'
+{"modules": [{"id": "alpha", "path": "a", "depends_on": [], "tests": ["repo:tests/test_a.py"]},
+             {"id": "beta", "path": "b"}]}
+EOF
+cat > "$tmp/modules-bad.json" <<'EOF'
+{"modules": [{"id": "alpha", "path": "a", "depends_on": ["beta"], "tests": ["repo:tests/test_wrong.py"]},
+             {"id": "beta", "path": "b", "tests": ["repo:tests/test_a.py"]}]}
+EOF
+
+out=$(python3 "$HERE/score.py" "$tmp/expected-map.json" "$tmp/modules-good.json" 2>&1)
+expect "modules: found 2/2 missing: - extra: 0"
+expect "depends_on: correct 2/2 extra edges: -"
+expect "tests: precision 1.00 (1/1) recall 1.00 (1/1)"
+if grep -qE '^(rules|coverage|baseline|plan)' <<<"$out"; then echo "FAIL: non-map lines in map-only mode"; fail=1; fi
+
+out=$(python3 "$HERE/score.py" "$tmp/expected-map.json" "$tmp/modules-bad.json" 2>&1)
+expect "depends_on: correct 1/2 extra edges: a->b"
+expect "tests: precision 0.00 (0/2) recall 0.00 (0/1)"
+
+out=$(python3 "$HERE/score.py" "$tmp/expected-map.json" "$tmp/empty.json" 2>&1)
+expect "depends_on: correct 0/2 extra edges: -"
+expect "tests: precision 0.00 (0/0) recall 0.00 (0/1)"
+
+# score.sh with only a system dir (JSON is valid YAML)
+mkdir "$tmp/system" && cp "$tmp/modules-good.json" "$tmp/system/modules.yml"
+out=$("$HERE/score.sh" "$tmp/system" 2>&1)
+grep -q '^depends_on: ' <<<"$out" || { echo "FAIL: score.sh map-only: $out"; fail=1; }
+
 [[ $fail -eq 0 ]] && echo "OK: score.py"
 exit $fail

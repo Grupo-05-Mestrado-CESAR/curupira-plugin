@@ -3,10 +3,10 @@
 # ranges: inclusive line ranges where a cited source counts as this rule.
 # anchor: text that must appear on line ranges[0][0] (guards against line drift).
 modules:
-  - {id: billing, path: billing/}
-  - {id: customers, path: customers/}
-  - {id: export, path: export/}
-  - {id: reports, path: reports/, unused: true}
+  - {id: billing, path: billing/, depends_on: [], tests: [tests/test_invoice.py]}
+  - {id: customers, path: customers/, depends_on: [], tests: [tests/test_registry.py]}
+  - {id: export, path: export/, depends_on: [], tests: []}
+  - {id: reports, path: reports/, unused: true, depends_on: [], tests: []}
 external:
   - {module: billing, kind: http, name: tax.internal.example}
 rules:

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Score a curupira discovery run against the fixture's ground truth.
 
-Usage: score.py <expected.json> <modules.json> <scope.json> [plan.json]
-With plan.json, three plan checks are printed at the end.
+Usage: score.py <expected.json> <modules.json> [scope.json [plan.json]]
+Without scope.json only the map lines are printed (up to tests). With plan.json, three plan checks are printed at the end.
 The JSON files come from the YAML ones via `yq -o=json` (see tests/score.sh).
 A cited rule source matches a ground-truth rule when its path ends with the
 rule's file and its line falls inside one of the rule's ranges.
@@ -64,6 +64,33 @@ def yes(flag):
     return "yes" if flag else "no"
 
 
+def print_map_links(exp_modules, actual_modules, find_module):
+    """depends_on and tests lines; actual module ids are translated to ground-truth ids by path."""
+    def exp_of(act):
+        return next((e for e in exp_modules if same_path(act.get("path", ""), e["path"])), None)
+
+    ids = {a.get("id"): (exp_of(a) or a).get("id") for a in actual_modules}
+    correct, extra, actual_tests = 0, [], []
+    for a in actual_modules:
+        exp = exp_of(a) or {}
+        src = ids[a.get("id")]
+        extra += [f"{src}->{ids.get(d, d)}" for d in a.get("depends_on") or []
+                  if ids.get(d, d) not in exp.get("depends_on", [])]
+        actual_tests += [(exp.get("id"), str(t).split(":", 1)[-1]) for t in a.get("tests") or []]
+    for e in exp_modules:
+        act = find_module(e["path"])
+        if act and {ids.get(d, d) for d in act.get("depends_on") or []} == set(e.get("depends_on", [])):
+            correct += 1
+    print(f"depends_on: correct {correct}/{len(exp_modules)} extra edges: {', '.join(extra) or '-'}")
+
+    exp_tests = [(e["id"], t) for e in exp_modules for t in e.get("tests", [])]
+    hit = sum(1 for mod, t in exp_tests if any(m == mod and same_path(a, t) for m, a in actual_tests))
+    precision = hit / len(actual_tests) if actual_tests else 0.0
+    recall = hit / len(exp_tests) if exp_tests else 0.0
+    print(f"tests: precision {precision:.2f} ({hit}/{len(actual_tests)}) "
+          f"recall {recall:.2f} ({hit}/{len(exp_tests)})")
+
+
 def print_plan_checks(exp_rules, pairs, scope, plan):
     tests = {t.get("id"): t for t in plan.get("tests") or []}
     phases = plan.get("phases") or []
@@ -91,10 +118,9 @@ def print_plan_checks(exp_rules, pairs, scope, plan):
     print(f"plan: out-of-scope modules: {', '.join(outside) or '-'}")
 
 
-def main(expected_path, modules_path, scope_path, plan_path=None):
+def main(expected_path, modules_path, scope_path=None, plan_path=None):
     expected = load(expected_path)
     actual_modules = load(modules_path).get("modules") or []
-    scope = load(scope_path)
 
     def find_module(exp_path):
         return next((m for m in actual_modules if same_path(m.get("path", ""), exp_path)), None)
@@ -117,6 +143,11 @@ def main(expected_path, modules_path, scope_path, plan_path=None):
         hit = any(e.get("kind") == ext["kind"] for e in act.get("external") or [])
         print(f"external {ext['kind']} in {ext['module']}: {yes(hit)}")
 
+    print_map_links(exp_modules, actual_modules, find_module)
+    if not scope_path:
+        return
+
+    scope = load(scope_path)
     scenario = expected["migration"]
     exp_rules = [r for r in expected["rules"] if r["module"] in scenario["in_scope"]]
     act_rules = scope.get("rules") or []
@@ -147,6 +178,6 @@ def main(expected_path, modules_path, scope_path, plan_path=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 5):
+    if len(sys.argv) not in (3, 4, 5):
         sys.exit(__doc__)
     main(*sys.argv[1:])

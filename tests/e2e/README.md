@@ -33,6 +33,16 @@ Approve the files and the map (no notes).
 
 **Check:** `modules.yml` has 4 modules; `reports` is `unused`; `billing` has an `http` external.
 
+### Map-only score
+
+A map (`modules.yml`) can be scored on its own, without a migration:
+
+```bash
+tests/score.sh "$CURUPIRA_VAULT/legacy-sample"
+```
+
+It prints the `modules`, `unused`, `external`, `depends_on`, and `tests` lines. `depends_on` counts modules whose edges match the ground truth and lists every extra edge (no fixture module imports another, so any edge is wrong). `tests` compares the listed test files per module; a directory entry doesn't match. Reference targets: `depends_on: correct 4/4 extra edges: -`, `tests` precision and recall 1.00.
+
 ## 2. `/curupira:discover legacy-sample "modernize the billing engine"`
 
 Approve the name `Modernize Billing Engine`. Answer the scoping interview — first try the broad scope to exercise the gate:

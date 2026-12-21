@@ -31,6 +31,10 @@ for m in exp["modules"]:
     if not (root / m["path"]).is_dir():
         print(f"FAIL: module path missing: {m['path']}")
         bad = 1
+    for t in m["tests"]:
+        if not (root / t).is_file():
+            print(f"FAIL: test path missing: {t}")
+            bad = 1
 sys.exit(bad)
 PY
 
