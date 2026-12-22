@@ -1,20 +1,21 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, FsEntry, Register } from 'claude-code'
 
+import type { Found, MigrationView, PaneState } from '../types'
 import { readMigration, type MigrationFiles } from './migration'
 
 const ID = 'curupira-status'
-// Change the shape tag when MigrationView changes: stored values outlive a reload.
-const migration = atom({ plugin: 'curupira', key: 'migration' } as const, null, {
-  shape: 'migration-2',
-})
+// Change the shape tag when PaneState changes: stored values outlive a reload.
+const pane = atom({ plugin: 'curupira', key: 'pane' } as const, null, { shape: 'pane-1' })
+// The default pane fill is a mid grey on ANSI themes: dim and accent text get unreadable.
+const PANE = { id: ID, title: 'Migration', backgroundColor: 'transparent' } as const
 
-type Found = { system: string; folder: string; name: string; path: string; mtimeMs: number }
+type Listed = Found & { mtimeMs: number }
 
 // Every migration of every system, the one whose <Name>.md changed last first.
 // Only <system>/Migrations is read, so Archive/ stays out.
 async function findMigrations($: EngineInterface, vault: string) {
-  const found: Found[] = []
+  const found: Listed[] = []
   for (const system of await $.fs.list(vault)) {
     const root = `${vault}/${system.name}/Migrations`
     if (system.kind !== 'dir' || system.name === '_Removed' || !(await $.fs.exists(root))) continue
@@ -29,16 +30,20 @@ async function findMigrations($: EngineInterface, vault: string) {
   return found.sort((a, b) => b.mtimeMs - a.mtimeMs)
 }
 
+// undefined: missing or empty. null: it could not be read.
+async function readFile($: EngineInterface, dir: string, entries: FsEntry[], file: string) {
+  if (!entries.some(e => e.name === file && e.kind === 'file' && e.size > 0)) return undefined
+  try {
+    return String(await $.fs.read(`${dir}/${file}`))
+  } catch {
+    return null
+  }
+}
+
 async function loadView($: EngineInterface, { system, name, path }: Found) {
   const entries = await $.fs.list(path)
-  const read = async (file: string) => {
-    if (!entries.some(e => e.name === file && e.kind === 'file' && e.size > 0)) return undefined
-    try {
-      return String(await $.fs.read(`${path}/${file}`))
-    } catch {
-      return null
-    }
-  }
+  if (!entries.some(e => e.name === `${name}.md`)) return null
+  const read = (file: string) => readFile($, path, entries, file)
   const files: MigrationFiles = {
     note: await read(`${name}.md`),
     scope: await read('scope.yml'),
@@ -48,8 +53,34 @@ async function loadView($: EngineInterface, { system, name, path }: Found) {
   return readMigration(name, system, files)
 }
 
+// A migration that vanished since it was listed is shown in the pane, not thrown.
+async function show($: EngineInterface, { system, folder, name, path }: Found) {
+  let view: MigrationView | null = null
+  try {
+    view = await loadView($, { system, folder, name, path })
+  } catch {
+    view = null
+  }
+  await update($, pane, (): PaneState => ({ screen: 'migration', found: { system, folder, name, path }, view }))
+}
+
+async function showList($: EngineInterface, all: Listed[]) {
+  const rows = await Promise.all(
+    all.map(async ({ system, folder, name, path }) => {
+      let note: string | null | undefined
+      try {
+        note = await readFile($, path, await $.fs.list(path), `${name}.md`)
+      } catch {
+        note = null
+      }
+      return { system, folder, name, path, header: readMigration(name, system, { note }).header }
+    }),
+  )
+  await update($, pane, (): PaneState => ({ screen: 'list', rows }))
+}
+
 // <system>/<name>, or the folder name where a system repeats a name.
-function label(m: Found, all: Found[]) {
+function label(m: Listed, all: Listed[]) {
   const twin = all.some(o => o !== m && o.system === m.system && o.name === m.name)
   return `${m.system}/${twin ? m.folder : m.name}`
 }
@@ -60,24 +91,24 @@ async function open($: EngineInterface, vault: string, wanted: string) {
   const all = await findMigrations($, vault)
   if (!all.length) return `No migration found in ${vault}. Start one with /curupira:discover.`
 
+  if (!wanted) {
+    await showList($, all)
+    // focus: arrows and Enter work at once. rows: inline, the three-line rows show without scrolling.
+    await $.ui.open({ ...PANE, focus: true, rows: all.length * 3 })
+    return `Migrations listed in the pane: ${all.length}.`
+  }
+
   const query = wanted.toLowerCase()
-  const matches = query
-    ? all.filter(m =>
-        [m.name, m.folder, `${m.system}/${m.name}`, `${m.system}/${m.folder}`].some(
-          key => key.toLowerCase() === query,
-        ),
-      )
-    : all.slice(0, 1)
-  const names = (list: Found[]) => list.map(m => label(m, all)).join(', ')
+  const matches = all.filter(m =>
+    [m.name, m.folder, `${m.system}/${m.name}`, `${m.system}/${m.folder}`].some(key => key.toLowerCase() === query),
+  )
+  const names = (list: Listed[]) => list.map(m => label(m, all)).join(', ')
   if (!matches.length) return `No migration matches "${wanted}". Available: ${names(all)}.`
   if (matches.length > 1) return `"${wanted}" matches several migrations, pick one: ${names(matches)}.`
 
-  const view = await loadView($, matches[0]!)
-  await update($, migration, () => view)
-  // The default pane fill is a mid grey on ANSI themes: dim and accent text get unreadable.
-  await $.ui.open({ id: ID, title: 'Migration', backgroundColor: 'transparent' })
-  const others = all.filter(m => m !== matches[0])
-  return `Migration status pane opened: ${view.name}.${others.length ? ` Others: ${names(others)}.` : ''}`
+  await show($, matches[0]!)
+  await $.ui.open(PANE)
+  return `Migration status pane opened: ${matches[0]!.name}.`
 }
 
 export const register: Register = on => {
@@ -102,10 +133,49 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: ID }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    const view = await read($, migration)
-    if (!view) return <Text dimColor>Run /{ID} to load a migration.</Text>
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const state = await read($, pane)
+    if (!state) return <Text dimColor>Run /{ID} to list the migrations.</Text>
 
+    if (state.screen === 'list') {
+      const choose = async (found: Found) => {
+        await show($, found)
+        // There is no call to hand the keyboard back: closing and reopening without focus does.
+        await $.ui.close({ id: ID })
+        await $.ui.open(PANE)
+      }
+      return (
+        <Box flexDirection="column">
+          {state.rows.map((row, i) => (
+            <Button
+              key={`${row.system}/${row.folder}`}
+              plain
+              autoFocus={i === 0 ? true : undefined}
+              onPress={() => choose(row)}
+            >
+              <Box flexDirection="column">
+                <Text bold>{row.name}</Text>
+                <Text dimColor>{row.system}</Text>
+                {row.header.state === 'unreadable' ? (
+                  <Text color="warning">⚠ can't read note</Text>
+                ) : (
+                  <Text color="claude">{(row.header.state === 'ok' && row.header.data.status) || 'no status'}</Text>
+                )}
+              </Box>
+            </Button>
+          ))}
+        </Box>
+      )
+    }
+
+    const { found, view } = state
+    if (!view) {
+      return (
+        <Text color="warning">
+          ⚠ {found.name} is gone or can't be read. Run /{ID} for the list.
+        </Text>
+      )
+    }
     return (
       <Box flexDirection="column">
         <Text bold>{view.name}</Text>

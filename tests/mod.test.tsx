@@ -194,11 +194,13 @@ test('an unfinished second round has no verdict', () => {
 // The command, over a vault answered by the test: path -> text, folders implied by the paths.
 function world(on: On, vault: string | undefined, tree: Record<string, string>, mtimes: Record<string, number> = {}) {
   const reads: string[] = []
-  const paths = Object.keys(tree)
+  const opened: { focus?: true }[] = []
+  const closed: string[] = []
+  const paths = () => Object.keys(tree)
   on('env.get', () => ({ value: vault }))
-  on('fs.exists', (_, e) => ({ value: paths.some(p => p === e.path || p.startsWith(`${e.path}/`)) }))
+  on('fs.exists', (_, e) => ({ value: paths().some(p => p === e.path || p.startsWith(`${e.path}/`)) }))
   on('fs.list', (_, e) => {
-    const names = new Set(paths.filter(p => p.startsWith(`${e.path}/`)).map(p => p.slice(e.path.length + 1).split('/')[0]!))
+    const names = new Set(paths().filter(p => p.startsWith(`${e.path}/`)).map(p => p.slice(e.path.length + 1).split('/')[0]!))
     return {
       value: [...names].map(name => {
         const path = `${e.path}/${name}`
@@ -217,8 +219,15 @@ function world(on: On, vault: string | undefined, tree: Record<string, string>, 
     reads.push(e.path)
     return { value: tree[e.path]! }
   })
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  return { reads }
+  on('ui.open', (_, e) => {
+    opened.push(e)
+    return { value: { isPlaced: true } }
+  })
+  on('ui.close', (_, e) => {
+    closed.push(e.id)
+    return { value: undefined }
+  })
+  return { reads, opened, closed }
 }
 
 const A = '/v/demo-shop/Migrations/202612 - Export'
@@ -236,11 +245,85 @@ const tree = {
 const run = ($: Engine, args = '') =>
   $.command.run({ command: 'curupira-status', args } as Parameters<typeof $.command.run>[0])
 
-test('without a name the latest note opens, reading only files with content', async ($, on) => {
-  const { reads } = world(on, '/v', tree, { [`${A}/Export.md`]: 3, [`${C}/Invoices.md`]: 2 })
-  const result = await run($)
-  expect(result.text).toBe('Migration status pane opened: Export. Others: billing/Invoices, billing/Export.')
-  expect(reads).toEqual([`${A}/Export.md`, `${A}/scope.yml`])
+const PANE = {
+  plugin: 'curupira',
+  component: 'Pane',
+  requestId: 'curupira-status',
+  props: {
+    title: 'Migration',
+    isFocused: false,
+    bodyColumns: 24,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 20 },
+    view: {},
+  },
+} as const
+
+const mtimes = { [`${A}/Export.md`]: 3, [`${C}/Invoices.md`]: 2, [`${B}/Export.md`]: 1 }
+const rowA = 'demo-shop/202612 - Export'
+const rowB = 'billing/202612 - Export'
+const rowC = 'billing/202611 - Invoices'
+
+test('without a name the pane lists the migrations, latest first, with the keyboard', async ($, on) => {
+  on('session.model', () => ({ value: 'claude-test' }))
+  const { reads, opened } = world(on, '/v', { ...tree }, mtimes)
+  expect((await run($)).text).toBe('Migrations listed in the pane: 3.')
+  expect(opened.at(-1)?.focus).toBe(true)
+  expect(reads).toEqual([`${A}/Export.md`, `${C}/Invoices.md`, `${B}/Export.md`])
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const rows = await ui.findAll({ type: 'Button' })
+  expect(rows.map(r => r.key)).toEqual([rowA, rowC, rowB])
+  expect(rows[0]!.text).toMatch(/Export[\s\S]*demo-shop[\s\S]*planning/)
+  expect(rows[1]!.text).toMatch(/Invoices[\s\S]*billing[\s\S]*planning/)
+  await ui.unmount()
+})
+
+test('a single migration is still listed, with a fallback for no status', async ($, on) => {
+  world(on, '/v', { [`${C}/Invoices.md`]: '' })
+  await run($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.findAll({ type: 'Button' })).map(r => r.key)).toEqual([rowC])
+  expect(await ui.find({ type: 'Text', text: /no status/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('an unreadable note stays in the list', async ($, on) => {
+  world(on, '/v', { ...tree, [`${C}/Invoices.md`]: '---\nstatus: [\n---\n' })
+  await run($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.findAll({ type: 'Button' })).length).toBe(3)
+  expect(await ui.find({ type: 'Text', text: /can't read note/ })).toBeDefined()
+  await ui.unmount()
+})
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`choosing a row loads it and drops the keyboard, then the command lists again (${surface})`, async ($, on) => {
+    on('session.model', () => ({ value: 'claude-test' }))
+    const { reads, opened, closed } = world(on, '/v', { ...tree }, mtimes)
+    await run($)
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await ui.press({ key: rowA })
+    expect(reads).toContain(`${A}/scope.yml`)
+    expect(closed).toEqual(['curupira-status'])
+    expect(opened.at(-1)?.focus).toBeUndefined()
+    expect(await ui.find({ type: 'Button' })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /demo-shop/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /planning/ })).toBeDefined()
+    await run($)
+    expect((await ui.findAll({ type: 'Button' })).length).toBe(3)
+    await ui.unmount()
+  })
+}
+
+test('a migration that vanished after the listing is said in the pane', async ($, on) => {
+  const files: Record<string, string> = { ...tree }
+  world(on, '/v', files, mtimes)
+  await run($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  delete files[`${A}/Export.md`]
+  await ui.press({ key: rowA })
+  expect(await ui.find({ type: 'Text', text: /Export is gone or can't be read/ })).toBeDefined()
+  await ui.unmount()
 })
 
 test('a name picks the migration, in any case and with its system', async ($, on) => {
@@ -294,22 +377,9 @@ test('a vault that cannot be listed is answered, not thrown', async ($, on) => {
 test('the pane draws the view, and says when the note cannot be read', async ($, on) => {
   on('session.model', () => ({ value: 'claude-test' }))
   world(on, '/v', { [`${A}/Export.md`]: '---\nstatus: [\n---\n' })
-  await run($)
+  await run($, 'export')
   for (const surface of ['terminal', 'desktop'] as const) {
-    const ui = await $.ui.mount({
-      plugin: 'curupira',
-      component: 'Pane',
-      requestId: 'curupira-status',
-      surface,
-      props: {
-        title: 'Migration',
-        isFocused: false,
-        bodyColumns: 45,
-        placement: 'dock',
-        scroll: { offset: 0, bodyRows: 20 },
-        view: {},
-      },
-    })
+    const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ type: 'Text', text: /demo-shop/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /can't read Export\.md/ })).toBeDefined()
     await ui.unmount()

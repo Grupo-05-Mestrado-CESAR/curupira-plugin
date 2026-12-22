@@ -19,8 +19,15 @@ export type MigrationView = {
   }>
 }
 
+export type Found = { system: string; folder: string; name: string; path: string }
+
+// What the pane is showing. `view` is null when the chosen migration is gone or its folder can't be read.
+export type PaneState =
+  | { screen: 'list'; rows: (Found & { header: MigrationView['header'] })[] }
+  | { screen: 'migration'; found: Found; view: MigrationView | null }
+
 declare module 'claude-code' {
   interface PluginState {
-    curupira: { migration: Shaped<MigrationView | null> }
+    curupira: { pane: Shaped<PaneState | null> }
   }
 }
