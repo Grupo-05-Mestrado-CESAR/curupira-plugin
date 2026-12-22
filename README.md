@@ -27,6 +27,13 @@ skills/
   new-system/            /curupira:new-system — interview + repo scan + cartographer (+ templates/)
   list-systems/          /curupira:list-systems — systems, map age, migrations by status
 
+hooks/                   /curupira-status — the migration status pane (a Claude Code hooks module)
+  register.tsx           command, vault reads, session figures, refresh, drawing
+  migration.ts           file texts in, plain view out
+  vendor/                YAML parser (js-yaml)
+
+types/                   type of the pane's stored state
+
 scripts/
   create-migration.sh    scaffolds a migration folder in the vault
 ```
@@ -119,7 +126,11 @@ Create it once: `mkdir -p "$CURUPIRA_VAULT"`. Then, in Claude Code:
 
 For development you can also load the plugin from a local folder for one session: `claude --plugin-dir <path to this repo>`.
 
-Prerequisites: Obsidian + Dataview (optional — the notes are plain Markdown).
+Prerequisites:
+
+- Claude Code 2.1.354 or later. Older versions are not supported; update.
+- `CURUPIRA_VAULT` exported in the shell that starts Claude Code.
+- Optional: Obsidian + Dataview (the notes are plain Markdown).
 
 ## Usage
 
@@ -130,6 +141,20 @@ Prerequisites: Obsidian + Dataview (optional — the notes are plain Markdown).
 | `/curupira:discover [system] "<what to modernize>"` | Start a migration: strict brief → analysis → independent review → your review |
 | `/curupira:discover <Migration Name>` | Resume a discovery where it stopped |
 | `/curupira:plan <Migration Name>` | Plan a discovered migration (or resume planning): planner → critic → your review |
+| `/curupira-status [migration]` | Show where a migration stands, in a [status pane](#migration-status-pane) |
+
+### Migration status pane
+
+`/curupira-status` opens a pane that shows where a migration stands. It runs without a model reply, also while Claude is working.
+
+- **Without a name** it lists the migrations of every system (name, system, status), most recently changed note first; archived and removed ones are left out. Choose one with the arrows and Enter, or with a click. Run the command without a name again to go back to the list.
+- **With a name** (`/curupira-status <name>` or `<system>/<name>`, any case) it opens that migration. If the name matches none or several, the answer lists them; where one system repeats a name, use the folder name (`<system>/yyyymm - <Name>`).
+- **A migration shows** its progress through the statuses, the figures of this session, the goal (Ponto B), the scope, rule coverage, baseline, the last discovery review round, the plan and the last Status Log lines.
+- **To close it**, use the pane's close mark or `ctrl+x x`. `ctrl+x tab` moves the keyboard to the pane, and Esc returns it to the prompt.
+
+While open, the pane re-reads the vault every 3 seconds. It is read only: it never writes to the vault. Execution progress is not tracked yet.
+
+**This session** (model, cost, curupira agents at work) describes the current Claude Code session, not the migration. The cost is Claude Code's own estimate for everything done in the session: it is not the migration's total, and not a bill.
 
 ---
 
@@ -137,13 +162,15 @@ Prerequisites: Obsidian + Dataview (optional — the notes are plain Markdown).
 
 - Add the marketplace from your clone (`/plugin marketplace add <path>`) and run `/plugin marketplace update curupira` + `/reload-plugins` after each change. Never edit `~/.claude/plugins/cache/`.
 - Bump `version` in `.claude-plugin/plugin.json` **and** `.claude-plugin/marketplace.json` (keep them equal) for every release.
-- `tests/run-all.sh` runs the structural validator and the script, fixture, and scorer tests. Requires `jq`, `yq` v4, and `python3`.
+- `tests/run-all.sh` runs the structural validator and the script, fixture, scorer, and hooks module tests. Requires `jq`, `yq` v4, and `python3`; the module tests also need `claude` (skipped without it, except in CI).
+- The status pane reads the vault formats of [skills/knowledge-base/SKILL.md](skills/knowledge-base/SKILL.md): a format change there must be matched in `hooks/migration.ts`.
+- `hooks/vendor/js-yaml.mjs` is `dist/js-yaml.mjs` from the npm package [js-yaml](https://github.com/nodeca/js-yaml) 5.6.0, unmodified (MIT, license next to it).
 - End-to-end evaluation against a fixture with known ground truth: [tests/e2e/README.md](tests/e2e/README.md).
 
 ### Branching (gitflow)
 
 - `main` is the source of truth — what users install. `develop` is the integration branch.
-- Work on `feature/*` (or any branch) off `develop` and open a PR into `develop`. CI runs `tests/run-all.sh`.
+- Work on `feature/*` (or any branch) off `develop` and open a PR into `develop`. CI runs `tests/run-all.sh` with a pinned Claude Code (see `.github/workflows/ci.yml`).
 - To release: bump the version on `develop` (both manifests), then open a PR `develop` → `main`. CI enforces that the source is `develop` and that the version is strictly greater than `main`'s (`scripts/check-version-bump.sh`). Merge with a **merge commit** (no squash/rebase) so the branches don't diverge.
 - Each merge into `main` is tagged `v<version>` automatically.
 - No hotfix branches: urgent fixes go through `develop` → `main` like any other change.

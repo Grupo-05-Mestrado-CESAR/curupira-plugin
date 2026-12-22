@@ -17,3 +17,9 @@ skill list-systems
 script check-version-bump.sh
 agent planner
 command plan
+file hooks/hooks.json
+file hooks/register.tsx
+file hooks/migration.ts
+file hooks/vendor/js-yaml.mjs
+file hooks/vendor/js-yaml.LICENSE
+file types/index.d.ts
