@@ -213,7 +213,7 @@ export const register: Register = on => {
         await $.ui.close({ id: ID })
         await $.ui.open(PANE)
       }
-      if (!state.rows.length) return <Text color="inactive">No migration found.</Text>
+      if (!state.rows.length) return <Text dimColor>No migration found.</Text>
       return (
         <Box flexDirection="column">
           {state.rows.map((row, i) => (
@@ -248,7 +248,7 @@ export const register: Register = on => {
     }
 
     const note = `${view.name}.md`
-    const faded = (line: string) => <Text color="inactive">{line}</Text>
+    const faded = (line: string) => <Text dimColor>{line}</Text>
     const part = <T,>(data: Block<T>, file: string, draw: (data: T) => RenderChildren) =>
       data.state === 'ok' ? (
         draw(data.data)
@@ -270,7 +270,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         <Text bold>{view.name}</Text>
-        <Text color="inactive">{created ? `${view.system} · created ${created}` : view.system}</Text>
+        <Text dimColor>{created ? `${view.system} · created ${created}` : view.system}</Text>
 
         <Box flexDirection="column" marginTop={1}>
           {part(view.header, note, ({ status }) => {
@@ -285,7 +285,7 @@ export const register: Register = on => {
                   ) : i === at ? (
                     <Text bold color="claude">▶ {stage}</Text>
                   ) : (
-                    <Text color="inactive">○ {stage}</Text>
+                    <Text dimColor>○ {stage}</Text>
                   ),
                 )}
               </Box>
@@ -358,9 +358,9 @@ export const register: Register = on => {
               <Text color="warning">~ not-run{reason ? `: ${reason}` : ''}</Text>
             ) : (
               <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
-                <Text color={passed ? 'success' : 'inactive'}>✓ {passed} passed</Text>
-                <Text color={failed ? 'error' : 'inactive'}>✗ {failed} failed</Text>
-                <Text color={flaky ? 'warning' : 'inactive'}>~ {flaky} flaky</Text>
+                <Text color={passed ? 'success' : undefined} dimColor={!passed}>✓ {passed} passed</Text>
+                <Text color={failed ? 'error' : undefined} dimColor={!failed}>✗ {failed} failed</Text>
+                <Text color={flaky ? 'warning' : undefined} dimColor={!flaky}>~ {flaky} flaky</Text>
               </Box>
             ),
           ),
