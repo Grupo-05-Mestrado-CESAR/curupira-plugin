@@ -53,7 +53,8 @@ export const register: Register = on => {
 
     const view = toView(note.name, String(await $.fs.read(note.path)))
     await update($, migration, () => view)
-    await $.ui.open({ id: ID, title: 'Migration' })
+    // The default pane fill is a mid grey on ANSI themes: dim and accent text get unreadable.
+    await $.ui.open({ id: ID, title: 'Migration', backgroundColor: 'transparent' })
     return { text: `Migration status pane opened: ${view.name}.` }
   })
 
