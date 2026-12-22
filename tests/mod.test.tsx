@@ -152,7 +152,7 @@ test('a file that exists but cannot be read', () => {
 test('wrong types break only their own block', () => {
   const view = read({
     ...files,
-    scope: scope.replace(/rules:[\s\S]*?(?=baseline:)/, 'rules: null\n'),
+    scope: scope.replace(/rules:[\s\S]*?(?=baseline:)/, 'rules: 3\n'),
     plan: 'phases: just text\n',
   })
   expect(view.rules).toEqual(unreadable)
@@ -163,6 +163,33 @@ test('wrong types break only their own block', () => {
   expect(read({ scope: 'just text' }).rules).toEqual(unreadable)
   expect(read({ plan: 'phases:\n  -\n' }).plan).toEqual(unreadable)
   expect(read({ note: '---\nstatus: [\n---\n' }).header).toEqual(unreadable)
+})
+
+test('a key with an empty value counts as empty', () => {
+  const view = read({
+    scope: 'in_scope:\nrules:\nbaseline:\n  status: ran\n  passed:\n  failed:\n  flaky:\n',
+    plan: 'tests:\nphases:\n  - id: P1\n    depends_on:\n',
+  })
+  expect(view.scope).toEqual(ok({ inScope: [], outOfScope: 0 }))
+  expect(view.rules).toEqual(ok({ total: 0, covered: 0, byStatus: {} }))
+  expect(view.baseline).toEqual(ok({ status: 'ran', passed: 0, failed: 0, flaky: 0 }))
+  expect(view.plan).toEqual(ok({ existing: 0, toWrite: 0, phases: [{ id: 'P1', dependsOn: [] }] }))
+  expect(read({ scope: 'baseline:\n' }).baseline).toEqual(absent)
+})
+
+test('a verdict in backticks or without hyphens', () => {
+  const verdict = (line: string) => read({ review: `## Round 1\n### Verdict\n${line}\n` }).review
+  for (const [line, name] of [
+    ['`APPROVE` - fine', 'APPROVE'],
+    ['**`APPROVE-WITH-NITS`**', 'APPROVE-WITH-NITS'],
+    ['APPROVE WITH NITS', 'APPROVE-WITH-NITS'],
+    ['REQUEST CHANGES', 'REQUEST-CHANGES'],
+  ]) {
+    expect(verdict(line!)).toEqual(ok({ round: 1, verdict: name }))
+  }
+  for (const template of ['`APPROVE` | `APPROVE-WITH-NITS` | `REQUEST-CHANGES`', 'APPROVE-WITH-NITS | REQUEST-CHANGES']) {
+    expect(verdict(template)).toEqual(ok({ round: 1 }))
+  }
 })
 
 test('unknown fields are ignored and an unknown status is kept as written', () => {
@@ -202,10 +229,14 @@ function world(
   const reads: string[] = []
   const opened: { focus?: true }[] = []
   const closed: string[] = []
+  const listed: string[] = []
+  const panes = { open: true }
+  on('ui.panes', () => ({ value: panes.open ? [{ id: 'curupira-status' } as UiPane] : [] }))
   const paths = () => Object.keys(tree)
   on('env.get', () => ({ value: vault }))
   on('fs.exists', (_, e) => ({ value: paths().some(p => p === e.path || p.startsWith(`${e.path}/`)) }))
   on('fs.list', (_, e) => {
+    listed.push(e.path)
     const names = new Set(paths().filter(p => p.startsWith(`${e.path}/`)).map(p => p.slice(e.path.length + 1).split('/')[0]!))
     return {
       value: [...names].map(name => {
@@ -234,7 +265,7 @@ function world(
     closed.push(e.id)
     return { value: undefined }
   })
-  return { reads, opened, closed }
+  return { reads, opened, closed, listed, panes }
 }
 
 const A = '/v/demo-shop/Migrations/202612 - Export'
@@ -273,10 +304,11 @@ const rowC = 'billing/202611 - Invoices'
 
 test('without a name the pane lists the migrations, latest first, with the keyboard', async ($, on) => {
   on('session.model', () => ({ value: 'claude-test' }))
-  const { reads, opened } = world(on, '/v', { ...tree }, mtimes)
+  const { reads, opened, listed } = world(on, '/v', { ...tree }, mtimes)
   expect((await run($)).text).toBe('Migrations listed in the pane: 3.')
   expect(opened.at(-1)?.focus).toBe(true)
   expect(reads).toEqual([`${A}/Export.md`, `${C}/Invoices.md`, `${B}/Export.md`])
+  expect(listed.filter(path => path === A).length).toBe(1)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const rows = await ui.findAll({ type: 'Button' })
   expect(rows.map(r => r.key)).toEqual([rowA, rowC, rowB])
@@ -393,6 +425,7 @@ test('the pane draws the view, and says when the note cannot be read', async ($,
   }
 })
 
+type Pressable = { press: (query: { key: string }) => Promise<unknown> }
 type Ui = { find: (query: { type: 'Text'; text: string | RegExp }) => Promise<unknown> }
 
 // Mounted text is what the plugin built, so it reads the same on both surfaces.
@@ -540,17 +573,15 @@ async function live($: Engine, on: On, files: Record<string, string>, slowRead?:
   figures(on, now)
   const times: Record<string, number> = { ...mtimes }
   const seen = world(on, '/v', files, times, slowRead)
-  const panes = { open: true }
   const writes = { count: 0 }
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('ui.panes', () => ({ value: panes.open ? [{ id: 'curupira-status' } as UiPane] : [] }))
   on('state.set', (_, e, next) => {
     writes.count++
     return next(e)
   })
   await $.session.start({ cwd: '/w', source: 'startup', surface: 'terminal' } as unknown as Parameters<typeof $.session.start>[0])
-  return { ...seen, clock, panes, writes, now, times }
+  return { ...seen, clock, writes, now, times }
 }
 
 test('a changed file and a changed cost reach the pane, and nothing else is written', async ($, on) => {
@@ -635,3 +666,26 @@ test('a read that ends after the screen changed is discarded, and reads never ov
   await unseen(ui, /▶ scoping/)
   await ui.unmount()
 })
+
+for (const [meanwhile, act] of [
+  ['the command ran again', async ($: Engine) => void (await run($))],
+  ['another row was chosen', async ($: Engine, ui: Pressable) => ui.press({ key: rowC })],
+  ['the pane was closed', async (_: Engine, __: Pressable, panes: { open: boolean }) => void (panes.open = false)],
+] as const) {
+  test(`a slow row choice is dropped when ${meanwhile}`, async ($, on) => {
+    const clock = mock.clock(on)
+    const slow = (path: string) => (path === `${A}/scope.yml` ? clock.sleep(1000).then(() => scope) : undefined)
+    const { opened, closed, panes } = world(on, '/v', { ...tree }, mtimes, slow)
+    await run($)
+    const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+    const pressed = ui.press({ key: rowA })
+    await clock.advance(0)
+    await act($, ui, panes)
+    const [opens, closes] = [opened.length, closed.length]
+    await clock.advance(1000)
+    await pressed
+    expect([opened.length, closed.length]).toEqual([opens, closes])
+    await unseen(ui, /reports, storage/)
+    await ui.unmount()
+  })
+}

@@ -23,10 +23,10 @@ function mapping(value: unknown): Mapping {
   return value as Mapping
 }
 
-// A missing key is an empty list; a key holding anything but a list is a wrong shape.
+// A missing or empty key is an empty list; anything else that isn't a list is a wrong shape.
 function list(doc: Mapping, key: string): unknown[] {
-  if (!(key in doc)) return []
   const value = doc[key]
+  if (value == null) return []
   if (!Array.isArray(value)) throw new Error(`${key} is not a list`)
   return value
 }
@@ -39,7 +39,7 @@ function yaml(source: string): Mapping | undefined {
 }
 
 // From a YAML document, only when it has at least one of `keys`.
-function fromYaml<T>(source: string | null | undefined, keys: string[], get: (doc: Mapping) => T) {
+function fromYaml<T>(source: string | null | undefined, keys: string[], get: (doc: Mapping) => T | undefined) {
   return block(source, s => {
     const doc = yaml(s)
     return doc && keys.some(key => key in doc) ? get(doc) : undefined
@@ -92,6 +92,7 @@ export function readMigration(name: string, system: string, files: MigrationFile
       return { total: rules.length, covered: rules.filter(r => r.covered === true).length, byStatus }
     }),
     baseline: fromYaml(scope, ['baseline'], doc => {
+      if (doc.baseline == null) return undefined
       const baseline = mapping(doc.baseline)
       return {
         status: text(baseline.status),
@@ -105,8 +106,9 @@ export function readMigration(name: string, system: string, files: MigrationFile
       // Only the last round counts: an unfinished one never borrows the previous verdict.
       const [, round, body] = [...s.matchAll(/^## Round (\d+)([\s\S]*?)(?=^## Round |(?![\s\S]))/gm)].at(-1) ?? []
       if (round === undefined) return undefined
-      const verdict = /^### Verdict[ \t]*\n\s*\**(APPROVE-WITH-NITS|APPROVE|REQUEST-CHANGES)\b(?![ \t]*\|)/m.exec(body!)
-      return { round: Number(round), verdict: verdict?.[1] }
+      // `|` after the name is the template line listing the options.
+      const verdict = /^### Verdict[ \t]*\n\s*[*`]*(APPROVE(?:[- ]WITH[- ]NITS)?|REQUEST[- ]CHANGES)(?![-\w])(?![*`]*[ \t]*\|)/m.exec(body!)
+      return { round: Number(round), verdict: verdict?.[1]!.replace(/ /g, '-') }
     }),
     plan: fromYaml(plan, ['strategy', 'tests', 'phases'], doc => {
       const tests = list(doc, 'tests').map(mapping)

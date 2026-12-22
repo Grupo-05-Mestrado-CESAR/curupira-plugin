@@ -10,7 +10,7 @@ const pane = atom({ plugin: 'curupira', key: 'pane' } as const, null, { shape: '
 // The default pane fill is a mid grey on ANSI themes: dim and accent text get unreadable.
 const PANE = { id: ID, title: 'Migration', backgroundColor: 'transparent' } as const
 
-type Listed = Found & { mtimeMs: number }
+type Listed = Found & { mtimeMs: number; entries: FsEntry[] }
 type ListState = Extract<PaneState, { screen: 'list' }>
 type MigrationState = Extract<PaneState, { screen: 'migration' }>
 
@@ -33,8 +33,9 @@ async function findMigrations($: EngineInterface, vault: string) {
       if (folder.kind !== 'dir') continue
       const name = folder.name.replace(/^\d{6} - /, '')
       const path = `${root}/${folder.name}`
-      const note = (await $.fs.list(path)).find(f => f.name === `${name}.md`)
-      if (note) found.push({ system: system.name, folder: folder.name, name, path, mtimeMs: note.mtimeMs })
+      const entries = await $.fs.list(path)
+      const note = entries.find(f => f.name === `${name}.md`)
+      if (note) found.push({ system: system.name, folder: folder.name, name, path, mtimeMs: note.mtimeMs, entries })
     }
   }
   return found.sort((a, b) => b.mtimeMs - a.mtimeMs)
@@ -50,8 +51,9 @@ async function readFile($: EngineInterface, dir: string, entries: FsEntry[], fil
   }
 }
 
-async function loadView($: EngineInterface, { system, name, path }: Found) {
-  const entries = await $.fs.list(path)
+// `entries` is the folder listing findMigrations already made, when there is one.
+async function loadView($: EngineInterface, { system, name, path, entries: known }: Found & { entries?: FsEntry[] }) {
+  const entries = known ?? (await $.fs.list(path))
   if (!entries.some(e => e.name === `${name}.md`)) return null
   const read = (file: string) => readFile($, path, entries, file)
   const files: MigrationFiles = {
@@ -82,30 +84,21 @@ async function loadSession($: EngineInterface) {
 }
 
 // A migration that vanished since it was listed is shown in the pane, not thrown.
-async function loadMigration($: EngineInterface, { system, folder, name, path }: Found): Promise<MigrationState> {
+async function loadMigration($: EngineInterface, found: Found & { entries?: FsEntry[] }): Promise<MigrationState> {
+  const { system, folder, name, path } = found
   let view: MigrationView | null = null
   try {
-    view = await loadView($, { system, folder, name, path })
+    view = await loadView($, found)
   } catch {
     view = null
   }
   return { screen: 'migration', found: { system, folder, name, path }, view, session: await loadSession($) }
 }
 
-async function show($: EngineInterface, found: Found) {
-  const next = await loadMigration($, found)
-  await update($, pane, (): PaneState => next)
-}
-
 async function loadList($: EngineInterface, all: Listed[]): Promise<ListState> {
   const rows = await Promise.all(
-    all.map(async ({ system, folder, name, path }) => {
-      let note: string | null | undefined
-      try {
-        note = await readFile($, path, await $.fs.list(path), `${name}.md`)
-      } catch {
-        note = null
-      }
+    all.map(async ({ system, folder, name, path, entries }) => {
+      const note = await readFile($, path, entries, `${name}.md`)
       return { system, folder, name, path, header: readMigration(name, system, { note }).header }
     }),
   )
@@ -138,7 +131,7 @@ function label(m: Listed, all: Listed[]) {
   return `${m.system}/${twin ? m.folder : m.name}`
 }
 
-async function open($: EngineInterface, vault: string, wanted: string) {
+async function open($: EngineInterface, vault: string, wanted: string, isLatest: () => boolean) {
   if (!(await $.fs.exists(vault))) return `CURUPIRA_VAULT points to a folder that does not exist: ${vault}`
 
   const all = await findMigrations($, vault)
@@ -160,13 +153,16 @@ async function open($: EngineInterface, vault: string, wanted: string) {
   if (!matches.length) return `No migration matches "${wanted}". Available: ${names(all)}.`
   if (matches.length > 1) return `"${wanted}" matches several migrations, pick one: ${names(matches)}.`
 
-  await show($, matches[0]!)
+  const next = await loadMigration($, matches[0]!)
+  if (isLatest()) await update($, pane, (): PaneState => next)
   await $.ui.open(PANE)
   return `Migration status pane opened: ${matches[0]!.name}.`
 }
 
 export const register: Register = on => {
   let isRefreshing = false
+  // Bumped by each command and row choice, so a slow load can't replace a newer screen.
+  let latest = 0
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: ID,
@@ -192,8 +188,10 @@ export const register: Register = on => {
   on('command.run', { command: ID }, async ($, e) => {
     const vault = await $.env.get('CURUPIRA_VAULT')
     if (!vault) return { text: 'CURUPIRA_VAULT is not set in the shell that started Claude Code.' }
+    const turn = ++latest
     try {
-      return { text: await open($, vault, e.args.trim().replace(/^(["'])(.*)\1$/, '$2')) }
+      const wanted = e.args.trim().replace(/^(["'])(.*)\1$/, '$2')
+      return { text: await open($, vault, wanted, () => turn === latest) }
     } catch (error) {
       return { text: `Could not read ${vault}: ${error instanceof Error ? error.message : error}` }
     }
@@ -208,7 +206,11 @@ export const register: Register = on => {
 
     if (state.screen === 'list') {
       const choose = async (found: Found) => {
-        await show($, found)
+        const turn = ++latest
+        const next = await loadMigration($, found)
+        // Dropped if something newer was asked for, or the pane was closed, while loading.
+        if (turn !== latest || !(await $.ui.panes()).some(p => p.id === ID)) return
+        await update($, pane, (): PaneState => next)
         // There is no call to hand the keyboard back: closing and reopening without focus does.
         await $.ui.close({ id: ID })
         await $.ui.open(PANE)
