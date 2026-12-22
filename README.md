@@ -150,9 +150,9 @@ Prerequisites:
 - **Without a name** it lists the migrations of every system (name, system, status), most recently changed note first; archived and removed ones are left out. Choose one with the arrows and Enter, or with a click. Run the command without a name again to go back to the list.
 - **With a name** (`/curupira-status <name>` or `<system>/<name>`, any case) it opens that migration. If the name matches none or several, the answer lists them; where one system repeats a name, use the folder name (`<system>/yyyymm - <Name>`).
 - **A migration shows** its progress through the statuses, the figures of this session, the goal (Ponto B), the scope, rule coverage, baseline, the last discovery review round, the plan and the last Status Log lines.
-- **To close it**, use the pane's close mark or `ctrl+x x`. `ctrl+x tab` moves the keyboard to the pane, and Esc returns it to the prompt.
+- **To close it**, use the `✕` at its top right.
 
-While open, the pane re-reads the vault every 3 seconds. It is read only: it never writes to the vault. Execution progress is not tracked yet.
+While open, the pane re-reads the vault every 3 seconds. It is read only: it never writes to the vault. Symbolic links inside the vault are not followed (the vault path itself may be one). Execution progress is not tracked yet.
 
 **This session** (model, cost, curupira agents at work) describes the current Claude Code session, not the migration. The cost is Claude Code's own estimate for everything done in the session: it is not the migration's total, and not a bill.
 
