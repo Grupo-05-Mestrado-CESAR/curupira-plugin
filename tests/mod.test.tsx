@@ -1,5 +1,5 @@
-import type { On } from 'claude-code'
-import { expect, test, type Engine } from 'claude-code/testing'
+import type { AgentInfo, On, SessionUsage, UiPane } from 'claude-code'
+import { expect, mock, test, type Engine, type MockClock } from 'claude-code/testing'
 
 import { readMigration } from '../hooks/migration'
 
@@ -192,7 +192,13 @@ test('an unfinished second round has no verdict', () => {
 })
 
 // The command, over a vault answered by the test: path -> text, folders implied by the paths.
-function world(on: On, vault: string | undefined, tree: Record<string, string>, mtimes: Record<string, number> = {}) {
+function world(
+  on: On,
+  vault: string | undefined,
+  tree: Record<string, string>,
+  mtimes: Record<string, number> = {},
+  slowRead?: (path: string) => Promise<string> | undefined,
+) {
   const reads: string[] = []
   const opened: { focus?: true }[] = []
   const closed: string[] = []
@@ -217,7 +223,8 @@ function world(on: On, vault: string | undefined, tree: Record<string, string>, 
   })
   on('fs.read', (_, e) => {
     reads.push(e.path)
-    return { value: tree[e.path]! }
+    const late = slowRead?.(e.path)
+    return late ? late.then(value => ({ value })) : { value: tree[e.path]! }
   })
   on('ui.open', (_, e) => {
     opened.push(e)
@@ -384,4 +391,247 @@ test('the pane draws the view, and says when the note cannot be read', async ($,
     expect(await ui.find({ type: 'Text', text: /can't read Export\.md/ })).toBeDefined()
     await ui.unmount()
   }
+})
+
+type Ui = { find: (query: { type: 'Text'; text: string | RegExp }) => Promise<unknown> }
+
+// Mounted text is what the plugin built, so it reads the same on both surfaces.
+const see = async (ui: Ui, text: string | RegExp) =>
+  expect(await ui.find({ type: 'Text', text })).toBeDefined()
+const unseen = async (ui: Ui, text: string | RegExp) =>
+  expect(await ui.find({ type: 'Text', text })).toBeUndefined()
+
+const session = (over: { cost?: SessionUsage['cost']; agents?: Partial<AgentInfo>[] } = {}) => ({
+  cost: { usd: 1.234 } as SessionUsage['cost'],
+  agents: [] as Partial<AgentInfo>[],
+  ...over,
+})
+function figures(on: On, now: ReturnType<typeof session>) {
+  on('session.model', () => ({ value: 'claude-test' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: [], cost: now.cost } as unknown as SessionUsage }))
+  on('agent.list', () => ({ value: now.agents as AgentInfo[] }))
+}
+
+const full = { ...tree, [`${A}/review.md`]: review, [`${A}/plan.yml`]: plan }
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`the full view (${surface})`, async ($, on) => {
+    figures(on, session())
+    world(on, '/v', full)
+    await run($, 'demo-shop/export')
+    const ui = await $.ui.mount({ ...PANE, surface })
+    for (const line of [
+      'demo-shop · created 12/18',
+      '✓ scoping', '✓ researching', '✓ in-review', '✓ discovered', '▶ planning', '○ planned',
+      'This session', /model\s+claude-test/, /cost\s+US\$ 1\.23 \(estimate\)/,
+      'Export reports as a background job.',
+      /modules\s+reports, storage/, '2 modules out of scope',
+      'Rules (3)', '2 of 3 covered', 'confirmed 2 · inferred 1',
+      '✓ 41 passed', '✗ 2 failed', '~ 0 flaky',
+      /round 2\s+! APPROVE-WITH-NITS/,
+      /strategy\s+incremental/, /tests\s+1 existing · 2 to write/, 'P2 extract service (after P1)',
+      'Execution: not tracked by curupira yet',
+      '12/21: f',
+    ]) {
+      await see(ui, line)
+    }
+    await unseen(ui, /12\/17/)
+    await unseen(ui, /not a status line/)
+    await unseen(ui, /some prices unknown/)
+    await ui.unmount()
+  })
+
+  test(`an early view, with empty files (${surface})`, async ($, on) => {
+    figures(on, session())
+    world(on, '/v', { [`${A}/Export.md`]: '---\nstatus: scoping\n---\n', [`${A}/scope.yml`]: '' })
+    await run($, 'export')
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await see(ui, '▶ scoping')
+    await see(ui, '○ researching')
+    await see(ui, 'not there yet')
+    await see(ui, 'Execution: not tracked by curupira yet')
+    await unseen(ui, /can't read|✓/)
+    await ui.unmount()
+  })
+
+  test(`a broken scope.yml leaves the rest intact (${surface})`, async ($, on) => {
+    figures(on, session())
+    world(on, '/v', { ...full, [`${A}/scope.yml`]: 'rules: [' })
+    await run($, 'demo-shop/export')
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.findAll({ type: 'Text', text: /^⚠ can't read scope\.yml right now$/ })).length).toBe(3)
+    await see(ui, /round 2/)
+    await see(ui, /strategy\s+incremental/)
+    await see(ui, '▶ planning')
+    await ui.unmount()
+  })
+}
+
+test('planned shows every stage finished, and an unknown status as written', async ($, on) => {
+  figures(on, session())
+  const files = { [`${A}/Export.md`]: '---\nstatus: planned\n---\n' }
+  world(on, '/v', files)
+  await run($, 'export')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await see(ui, '✓ planned')
+  await unseen(ui, /▶|○/)
+  files[`${A}/Export.md`] = '---\nstatus: paused\n---\n'
+  await run($, 'export')
+  await see(ui, 'status: paused')
+  await unseen(ui, /scoping/)
+  await ui.unmount()
+})
+
+test('only running or waiting curupira agents, with what is known about them', async ($, on) => {
+  figures(on, session({
+    cost: { usd: 0.5, hasUnknownPrice: true },
+    agents: [
+      { type: 'curupira:planner', status: 'running', model: 'claude-agent', cost: { usd: 0.41 } },
+      { type: 'curupira:critic', status: 'waiting', cost: { usd: 0 } },
+      { type: 'curupira:analyst', status: 'completed', model: 'x' },
+      { type: 'general-purpose', status: 'running', model: 'x' },
+    ],
+  }))
+  world(on, '/v', tree)
+  await run($, 'demo-shop/export')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await see(ui, '▶ curupira:planner')
+  await see(ui, 'claude-agent · US$ 0.41')
+  await see(ui, '▶ curupira:critic')
+  await see(ui, 'some prices unknown')
+  await unseen(ui, /analyst|general-purpose|US\$ 0\.00/)
+  await ui.unmount()
+})
+
+test('figures that are missing or fail leave the migration blocks up', async ($, on) => {
+  on('session.model', () => ({ deny: 'no' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: [] } as unknown as SessionUsage }))
+  on('agent.list', () => ({ deny: 'no' }))
+  world(on, '/v', tree)
+  await run($, 'demo-shop/export')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await unseen(ui, /This session|cost|model\s+claude/)
+  await see(ui, '▶ planning')
+  await see(ui, '2 of 3 covered')
+  await ui.unmount()
+})
+
+test('at 24 columns the stages wrap and the bar fits', async ($, on) => {
+  figures(on, session())
+  world(on, '/v', tree)
+  await run($, 'demo-shop/export')
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const boxes = await ui.findAll({ type: 'Box' })
+    expect(boxes.some(b => b.props.flexWrap === 'wrap')).toBe(true)
+    const widths = boxes.map(b => b.props.width).filter(w => typeof w === 'number')
+    expect(widths.length > 0 && widths.every(w => w <= 24)).toBe(true)
+    for (const stage of await ui.findAll({ type: 'Text', text: /^[✓▶○] / })) {
+      expect(stage.text.length <= 24).toBe(true)
+    }
+    await ui.unmount()
+  }
+})
+
+// The live refresh: session.start starts the timer, the mocked clock drives it.
+async function live($: Engine, on: On, files: Record<string, string>, slowRead?: (path: string) => Promise<string> | undefined) {
+  const now = session()
+  const clock: MockClock = mock.clock(on)
+  figures(on, now)
+  const times: Record<string, number> = { ...mtimes }
+  const seen = world(on, '/v', files, times, slowRead)
+  const panes = { open: true }
+  const writes = { count: 0 }
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.panes', () => ({ value: panes.open ? [{ id: 'curupira-status' } as UiPane] : [] }))
+  on('state.set', (_, e, next) => {
+    writes.count++
+    return next(e)
+  })
+  await $.session.start({ cwd: '/w', source: 'startup', surface: 'terminal' } as unknown as Parameters<typeof $.session.start>[0])
+  return { ...seen, clock, panes, writes, now, times }
+}
+
+test('a changed file and a changed cost reach the pane, and nothing else is written', async ($, on) => {
+  const files: Record<string, string> = { ...tree }
+  const { clock, writes, opened, closed, now } = await live($, on, files)
+  await run($, 'demo-shop/export')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const [before, opens] = [writes.count, opened.length]
+  await clock.advance(9000)
+  expect(writes.count).toBe(before)
+
+  files[`${A}/Export.md`] = note.replace('status: planning', 'status: planned')
+  files[`${A}/scope.yml`] = scope.replace('covered: false', 'covered: true')
+  await clock.advance(3000)
+  await see(ui, '✓ planned')
+  await see(ui, '3 of 3 covered')
+
+  now.cost = { usd: 2 }
+  now.agents = [{ type: 'curupira:planner', status: 'running' }]
+  await clock.advance(3000)
+  await see(ui, /US\$ 2\.00 \(estimate\)/)
+  await see(ui, '▶ curupira:planner')
+  expect([opened.length, closed.length]).toEqual([opens, 0])
+
+  delete files[`${A}/Export.md`]
+  await clock.advance(3000)
+  await see(ui, /Export is gone or can't be read/)
+  await ui.unmount()
+})
+
+test('a new migration reaches the list without reopening it', async ($, on) => {
+  const files: Record<string, string> = { ...tree }
+  const { clock, writes, opened, closed, times } = await live($, on, files)
+  await run($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const before = writes.count
+  await clock.advance(6000)
+  expect(writes.count).toBe(before)
+  const refunds = '/v/billing/Migrations/202612 - Refunds/Refunds.md'
+  files[refunds] = note
+  // Newer than everything, and an older row changes: neither moves the rows under the focus ring.
+  times[refunds] = 10
+  times[`${B}/Export.md`] = 11
+  await clock.advance(3000)
+  const rows = await ui.findAll({ type: 'Button' })
+  expect(rows.map(r => r.key)).toEqual([rowA, rowC, rowB, 'billing/202612 - Refunds'])
+  expect([opened.length, closed.length]).toEqual([1, 0])
+  await ui.unmount()
+})
+
+test('a closed pane causes no reads', async ($, on) => {
+  const { clock, reads, panes } = await live($, on, { ...tree })
+  await run($, 'demo-shop/export')
+  panes.open = false
+  const before = reads.length
+  await clock.advance(9000)
+  expect(reads.length).toBe(before)
+})
+
+test('a read that ends after the screen changed is discarded, and reads never overlap', async ($, on) => {
+  const files: Record<string, string> = { ...tree }
+  const gate = { slow: false, held: 0 }
+  let clock: MockClock | undefined
+  ;({ clock } = await live($, on, files, path => {
+    if (!gate.slow || path !== `${A}/Export.md`) return undefined
+    gate.slow = false
+    gate.held++
+    return clock!.sleep(10_000).then(() => files[path]!.replace('status: planning', 'status: scoping'))
+  }))
+  await run($, 'demo-shop/export')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  gate.slow = true
+  await clock.advance(3000)
+  expect(gate.held).toBe(1)
+  await run($)
+  // Later ticks find the first one still running and do nothing.
+  gate.slow = true
+  await clock.advance(6000)
+  expect(gate.held).toBe(1)
+  await clock.advance(10_000)
+  expect((await ui.findAll({ type: 'Button' })).length).toBe(3)
+  await unseen(ui, /▶ scoping/)
+  await ui.unmount()
 })

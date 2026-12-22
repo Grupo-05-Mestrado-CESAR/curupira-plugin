@@ -1,16 +1,26 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, FsEntry, Register } from 'claude-code'
+import type { EngineInterface, FsEntry, Register, RenderChildren } from 'claude-code'
 
-import type { Found, MigrationView, PaneState } from '../types'
+import type { Block, Found, MigrationView, PaneState, Session } from '../types'
 import { readMigration, type MigrationFiles } from './migration'
 
 const ID = 'curupira-status'
 // Change the shape tag when PaneState changes: stored values outlive a reload.
-const pane = atom({ plugin: 'curupira', key: 'pane' } as const, null, { shape: 'pane-1' })
+const pane = atom({ plugin: 'curupira', key: 'pane' } as const, null, { shape: 'pane-2' })
 // The default pane fill is a mid grey on ANSI themes: dim and accent text get unreadable.
 const PANE = { id: ID, title: 'Migration', backgroundColor: 'transparent' } as const
 
 type Listed = Found & { mtimeMs: number }
+type ListState = Extract<PaneState, { screen: 'list' }>
+type MigrationState = Extract<PaneState, { screen: 'migration' }>
+
+const STAGES = ['scoping', 'researching', 'in-review', 'discovered', 'planning', 'planned']
+const RULE_WORDS: Record<string, string> = { 'intentional-change': 'changed', obsolete: 'dropped' }
+const VERDICTS: Record<string, [string, 'success' | 'warning' | 'error']> = {
+  APPROVE: ['✓', 'success'],
+  'APPROVE-WITH-NITS': ['!', 'warning'],
+  'REQUEST-CHANGES': ['✗', 'error'],
+}
 
 // Every migration of every system, the one whose <Name>.md changed last first.
 // Only <system>/Migrations is read, so Archive/ stays out.
@@ -53,18 +63,41 @@ async function loadView($: EngineInterface, { system, name, path }: Found) {
   return readMigration(name, system, files)
 }
 
+// A figure whose call fails is left out; the rest of the pane still shows.
+async function loadSession($: EngineInterface) {
+  const session: Session = {}
+  try {
+    session.model = await $.session.model()
+  } catch {}
+  try {
+    const { cost } = await $.session.usage()
+    if (cost) session.cost = { usd: cost.usd, unknown: cost.hasUnknownPrice }
+  } catch {}
+  try {
+    session.agents = (await $.agent.list())
+      .filter(a => a.type.startsWith('curupira:') && (a.status === 'running' || a.status === 'waiting'))
+      .map(a => ({ type: a.type, model: a.model, usd: a.cost?.usd || undefined }))
+  } catch {}
+  return session
+}
+
 // A migration that vanished since it was listed is shown in the pane, not thrown.
-async function show($: EngineInterface, { system, folder, name, path }: Found) {
+async function loadMigration($: EngineInterface, { system, folder, name, path }: Found): Promise<MigrationState> {
   let view: MigrationView | null = null
   try {
     view = await loadView($, { system, folder, name, path })
   } catch {
     view = null
   }
-  await update($, pane, (): PaneState => ({ screen: 'migration', found: { system, folder, name, path }, view }))
+  return { screen: 'migration', found: { system, folder, name, path }, view, session: await loadSession($) }
 }
 
-async function showList($: EngineInterface, all: Listed[]) {
+async function show($: EngineInterface, found: Found) {
+  const next = await loadMigration($, found)
+  await update($, pane, (): PaneState => next)
+}
+
+async function loadList($: EngineInterface, all: Listed[]): Promise<ListState> {
   const rows = await Promise.all(
     all.map(async ({ system, folder, name, path }) => {
       let note: string | null | undefined
@@ -76,7 +109,27 @@ async function showList($: EngineInterface, all: Listed[]) {
       return { system, folder, name, path, header: readMigration(name, system, { note }).header }
     }),
   )
-  await update($, pane, (): PaneState => ({ screen: 'list', rows }))
+  return { screen: 'list', rows }
+}
+
+// Re-reads what is on screen and saves it only if it changed and the screen is still the same.
+async function refresh($: EngineInterface) {
+  if (!(await $.ui.panes()).some(p => p.id === ID)) return
+  const shown = await read($, pane)
+  if (!shown) return
+  let next: PaneState
+  if (shown.screen === 'migration') next = await loadMigration($, shown.found)
+  else {
+    const vault = await $.env.get('CURUPIRA_VAULT')
+    if (!vault) return
+    // The focus ring stays on a position, so rows keep theirs while the list is up; new ones go last.
+    const order = shown.rows.map(row => row.path)
+    const at = ({ path }: Found) => (order.includes(path) ? order.indexOf(path) : order.length)
+    next = await loadList($, (await findMigrations($, vault)).sort((a, b) => at(a) - at(b)))
+  }
+  const before = JSON.stringify(shown)
+  if (JSON.stringify(next) === before) return
+  await update($, pane, now => (JSON.stringify(now) === before ? next : now))
 }
 
 // <system>/<name>, or the folder name where a system repeats a name.
@@ -92,7 +145,8 @@ async function open($: EngineInterface, vault: string, wanted: string) {
   if (!all.length) return `No migration found in ${vault}. Start one with /curupira:discover.`
 
   if (!wanted) {
-    await showList($, all)
+    const list = await loadList($, all)
+    await update($, pane, (): PaneState => list)
     // focus: arrows and Enter work at once. rows: inline, the three-line rows show without scrolling.
     await $.ui.open({ ...PANE, focus: true, rows: all.length * 3 })
     return `Migrations listed in the pane: ${all.length}.`
@@ -112,12 +166,25 @@ async function open($: EngineInterface, vault: string, wanted: string) {
 }
 
 export const register: Register = on => {
+  let isRefreshing = false
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: ID,
       description: 'Show where a curupira migration stands, in a pane',
       argumentHint: '[migration name]',
       immediate: true,
+    })
+    // Started here so a reload of the mod keeps an open pane refreshing.
+    $.clock.every(3000, async () => {
+      if (isRefreshing) return
+      isRefreshing = true
+      try {
+        await refresh($)
+      } catch {
+        // The last screen stays up and the next tick tries again.
+      } finally {
+        isRefreshing = false
+      }
     })
     return next(e)
   })
@@ -134,6 +201,8 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: ID }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
+    // Every surface the pane draws on has Progress; mobile's table is typed apart.
+    const { Progress } = $.ui.resolve(e as typeof e & { surface: 'terminal' })
     const state = await read($, pane)
     if (!state) return <Text dimColor>Run /{ID} to list the migrations.</Text>
 
@@ -144,6 +213,7 @@ export const register: Register = on => {
         await $.ui.close({ id: ID })
         await $.ui.open(PANE)
       }
+      if (!state.rows.length) return <Text color="inactive">No migration found.</Text>
       return (
         <Box flexDirection="column">
           {state.rows.map((row, i) => (
@@ -168,7 +238,7 @@ export const register: Register = on => {
       )
     }
 
-    const { found, view } = state
+    const { found, view, session } = state
     if (!view) {
       return (
         <Text color="warning">
@@ -176,18 +246,165 @@ export const register: Register = on => {
         </Text>
       )
     }
+
+    const note = `${view.name}.md`
+    const faded = (line: string) => <Text color="inactive">{line}</Text>
+    const part = <T,>(data: Block<T>, file: string, draw: (data: T) => RenderChildren) =>
+      data.state === 'ok' ? (
+        draw(data.data)
+      ) : data.state === 'absent' ? (
+        faded('not there yet')
+      ) : (
+        <Text color="warning">⚠ can't read {file} right now</Text>
+      )
+    const section = (title: string, body: RenderChildren) => (
+      <Box flexDirection="column" marginTop={1}>
+        <Text bold color="claude">{title}</Text>
+        {body}
+      </Box>
+    )
+    const header = view.header.state === 'ok' ? view.header.data : undefined
+    const created = header?.created?.replace(/^\d{4}-(\d\d)-(\d\d).*/, '$1/$2')
+    const rules = view.rules.state === 'ok' ? view.rules.data : undefined
+
     return (
       <Box flexDirection="column">
         <Text bold>{view.name}</Text>
-        <Text dimColor>{view.system}</Text>
-        {view.header.state === 'ok' ? (
-          <Text bold color="claude">{view.header.data.status ?? 'not there yet'}</Text>
-        ) : view.header.state === 'absent' ? (
-          <Text dimColor>not there yet</Text>
-        ) : (
-          <Text color="warning">⚠ can't read {view.name}.md right now</Text>
+        <Text color="inactive">{created ? `${view.system} · created ${created}` : view.system}</Text>
+
+        <Box flexDirection="column" marginTop={1}>
+          {part(view.header, note, ({ status }) => {
+            if (!status) return faded('not there yet')
+            const at = STAGES.indexOf(status)
+            if (at < 0) return <Text color="claude">status: {status}</Text>
+            return (
+              <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+                {STAGES.map((stage, i) =>
+                  i < at || status === 'planned' ? (
+                    <Text color="success">✓ {stage}</Text>
+                  ) : i === at ? (
+                    <Text bold color="claude">▶ {stage}</Text>
+                  ) : (
+                    <Text color="inactive">○ {stage}</Text>
+                  ),
+                )}
+              </Box>
+            )
+          })}
+        </Box>
+
+        {Object.keys(session).length > 0 &&
+          section(
+            'This session',
+            <Box flexDirection="column">
+              {session.model && <Text>model  {session.model}</Text>}
+              {session.cost && <Text>cost   US$ {session.cost.usd.toFixed(2)} (estimate)</Text>}
+              {session.cost?.unknown && faded('some prices unknown')}
+              {session.agents?.map(agent => (
+                <Box flexDirection="column">
+                  <Text>▶ {agent.type}</Text>
+                  {(agent.model || agent.usd) && (
+                    <Box paddingLeft={2}>
+                      {faded([agent.model, agent.usd && `US$ ${agent.usd.toFixed(2)}`].filter(Boolean).join(' · '))}
+                    </Box>
+                  )}
+                </Box>
+              ))}
+            </Box>,
+          )}
+
+        {section('Goal', part(view.goal, note, goal => <Text>{goal}</Text>))}
+
+        {section(
+          'Scope',
+          part(view.scope, 'scope.yml', ({ inScope, outOfScope }) => (
+            <Box flexDirection="column">
+              <Text>modules  {inScope.join(', ') || 'none'}</Text>
+              {faded(`${outOfScope} module${outOfScope === 1 ? '' : 's'} out of scope`)}
+            </Box>
+          )),
         )}
-        <Text dimColor>Model: {await $.session.model()}</Text>
+
+        {section(
+          rules ? `Rules (${rules.total})` : 'Rules',
+          part(view.rules, 'scope.yml', ({ total, covered, byStatus }) =>
+            total ? (
+              <Box flexDirection="column">
+                <Box width={Math.min(24, e.props.bodyColumns)}>
+                  <Progress
+                    label={`${covered} of ${total} covered`}
+                    value={covered}
+                    max={total}
+                    valueText=""
+                    color={covered === total ? 'success' : 'warning'}
+                  />
+                </Box>
+                {faded(
+                  Object.entries(byStatus)
+                    .map(([status, count]) => `${RULE_WORDS[status] ?? status} ${count}`)
+                    .join(' · '),
+                )}
+              </Box>
+            ) : (
+              faded('no rules')
+            ),
+          ),
+        )}
+
+        {section(
+          'Baseline',
+          part(view.baseline, 'scope.yml', ({ status, reason, passed, failed, flaky }) =>
+            status === 'not-run' ? (
+              <Text color="warning">~ not-run{reason ? `: ${reason}` : ''}</Text>
+            ) : (
+              <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+                <Text color={passed ? 'success' : 'inactive'}>✓ {passed} passed</Text>
+                <Text color={failed ? 'error' : 'inactive'}>✗ {failed} failed</Text>
+                <Text color={flaky ? 'warning' : 'inactive'}>~ {flaky} flaky</Text>
+              </Box>
+            ),
+          ),
+        )}
+
+        {section(
+          'Discovery review',
+          part(view.review, 'review.md', ({ round, verdict }) => {
+            if (!verdict) return faded(`Round ${round}: no verdict yet`)
+            const [symbol, color] = VERDICTS[verdict]!
+            return (
+              <Text>
+                round {round}  <Text color={color}>{symbol} {verdict}</Text>
+              </Text>
+            )
+          }),
+        )}
+
+        {section(
+          'Plan',
+          part(view.plan, 'plan.yml', ({ strategy, existing, toWrite, phases }) => (
+            <Box flexDirection="column">
+              {strategy && <Text>strategy  {strategy}</Text>}
+              {existing + toWrite > 0 && <Text>tests     {existing} existing · {toWrite} to write</Text>}
+              {phases.map(phase => (
+                <Text>
+                  {[phase.id, phase.name].filter(Boolean).join(' ')}
+                  {phase.dependsOn.length ? ` (after ${phase.dependsOn.join(', ')})` : ''}
+                </Text>
+              ))}
+            </Box>
+          )),
+        )}
+
+        <Box marginTop={1}>{faded('Execution: not tracked by curupira yet')}</Box>
+
+        {section(
+          'Log',
+          part(view.log, note, entries => (
+            <Box flexDirection="column">
+              {entries.map(entry => faded(entry.replace(/^\[(\d\d\/\d\d)\]/, '$1')))}
+            </Box>
+          )),
+        )}
       </Box>
     )
   })

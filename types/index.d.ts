@@ -21,10 +21,17 @@ export type MigrationView = {
 
 export type Found = { system: string; folder: string; name: string; path: string }
 
+// Figures of the Claude Code session, not of the migration. A field is absent when its call failed.
+export type Session = {
+  model?: string
+  cost?: { usd: number; unknown?: boolean }
+  agents?: { type: string; model?: string; usd?: number }[]
+}
+
 // What the pane is showing. `view` is null when the chosen migration is gone or its folder can't be read.
 export type PaneState =
   | { screen: 'list'; rows: (Found & { header: MigrationView['header'] })[] }
-  | { screen: 'migration'; found: Found; view: MigrationView | null }
+  | { screen: 'migration'; found: Found; view: MigrationView | null; session: Session }
 
 declare module 'claude-code' {
   interface PluginState {
