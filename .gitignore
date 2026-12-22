@@ -1,2 +1,4 @@
 docs/superpowers/
 __pycache__/
+.claude-plugin/types/
+/tsconfig.json
